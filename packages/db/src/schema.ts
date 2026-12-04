@@ -1713,3 +1713,270 @@ export const devicePushTokens = pgTable(
 
 export type DevicePushToken = typeof devicePushTokens.$inferSelect;
 export type NewDevicePushToken = typeof devicePushTokens.$inferInsert;
+
+export const competitionKinds = ["timed", "race", "test"] as const;
+export const competitionMetrics = [
+  "workout_count",
+  "distance",
+  "minutes",
+  "active_days",
+  "max_reps",
+  "heaviest_single",
+  "fastest_time",
+] as const;
+export const competitionStates = [
+  "scheduled",
+  "active",
+  "settling",
+  "ended",
+  "cancelled",
+] as const;
+export const competitionApprovalStatuses = [
+  "pending",
+  "approved",
+  "declined",
+  "expired",
+  "withdrawn",
+] as const;
+export const competitionDisplayUnits = ["mi", "km", "m", "lb", "kg"] as const;
+export const competitionSportFilters = [
+  "run",
+  "walk",
+  "cycling",
+  "run_walk",
+  "strength_training",
+  "powerlifting",
+  "hiit",
+  "functional_fitness",
+  "other",
+] as const;
+export const competitionDistanceSports = [
+  "run",
+  "walk",
+  "cycling",
+  "run_walk",
+] as const;
+
+export const competitions = pgTable(
+  "competitions",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    title: text().notNull(),
+    kind: text().notNull(),
+    metric: text().notNull(),
+    sportFilter: text("sport_filter"),
+    minMinutesPerDay: integer("min_minutes_per_day"),
+    targetValue: numeric("target_value", {
+      precision: 14,
+      scale: 3,
+      mode: "number",
+    }),
+    movementId: uuid("movement_id").references(() => movements.id, {
+      onDelete: "set null",
+    }),
+    movementName: text("movement_name"),
+    prKey: text("pr_key"),
+    displayUnit: text("display_unit"),
+    timeZone: text("time_zone").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }),
+    joinClosesAt: timestamp("join_closes_at", { withTimezone: true }),
+    creditClosesAt: timestamp("credit_closes_at", { withTimezone: true }),
+    state: text().notNull().default("scheduled"),
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    approvalStatus: text("approval_status").notNull().default("pending"),
+    requestedAt: timestamp("requested_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decidedBy: uuid("decided_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    sourceCompetitionId: uuid("source_competition_id"),
+  },
+  (table) => [
+    unique("competitions_id_group_id_unique").on(table.id, table.groupId),
+    uniqueIndex("competitions_group_creator_pending_unique")
+      .on(table.groupId, table.createdBy)
+      .where(sql`${table.approvalStatus} = 'pending'`),
+    index("competitions_group_state_ends_idx").on(
+      table.groupId,
+      table.state,
+      table.endsAt,
+    ),
+    index("competitions_group_starts_idx").on(table.groupId, table.startsAt),
+    index("competitions_group_approval_requested_idx").on(
+      table.groupId,
+      table.approvalStatus,
+      table.requestedAt,
+    ),
+    foreignKey({
+      columns: [table.sourceCompetitionId],
+      foreignColumns: [table.id],
+      name: "competitions_source_competition_id_fk",
+    }).onDelete("set null"),
+    check(
+      "competitions_kind_check",
+      sql`${table.kind} in ('timed', 'race', 'test')`,
+    ),
+    check(
+      "competitions_metric_check",
+      sql`${table.metric} in (
+        'workout_count', 'distance', 'minutes', 'active_days',
+        'max_reps', 'heaviest_single', 'fastest_time'
+      )`,
+    ),
+    check(
+      "competitions_state_check",
+      sql`${table.state} in ('scheduled', 'active', 'settling', 'ended', 'cancelled')`,
+    ),
+    check(
+      "competitions_approval_status_check",
+      sql`${table.approvalStatus} in (
+        'pending', 'approved', 'declined', 'expired', 'withdrawn'
+      )`,
+    ),
+    check(
+      "competitions_title_check",
+      sql`length(btrim(${table.title})) between 1 and 60`,
+    ),
+    check(
+      "competitions_time_zone_check",
+      sql`length(btrim(${table.timeZone})) between 1 and 64`,
+    ),
+    check(
+      "competitions_display_unit_check",
+      sql`${table.displayUnit} is null or ${table.displayUnit} in ('mi', 'km', 'm', 'lb', 'kg')`,
+    ),
+    check(
+      "competitions_kind_metric_check",
+      sql`(
+        ${table.kind} = 'timed'
+        and ${table.metric} in ('workout_count', 'distance', 'minutes', 'active_days')
+        and ${table.targetValue} is null
+      ) or (
+        ${table.kind} = 'race'
+        and ${table.metric} in ('distance', 'minutes', 'workout_count')
+        and ${table.targetValue} is not null
+        and ${table.targetValue} > 0
+      ) or (
+        ${table.kind} = 'test'
+        and ${table.metric} in ('max_reps', 'heaviest_single', 'fastest_time')
+        and ${table.targetValue} is null
+      )`,
+    ),
+    check(
+      "competitions_sport_filter_check",
+      sql`(
+        ${table.metric} = 'distance'
+        and ${table.sportFilter} is not null
+        and ${table.sportFilter} in ('run', 'walk', 'cycling', 'run_walk')
+      ) or (
+        ${table.metric} <> 'distance'
+        and (
+          ${table.sportFilter} is null
+          or ${table.sportFilter} in (
+            'run', 'walk', 'cycling', 'run_walk',
+            'strength_training', 'powerlifting', 'hiit',
+            'functional_fitness', 'other'
+          )
+        )
+      )`,
+    ),
+    check(
+      "competitions_window_check",
+      sql`(
+        ${table.kind} = 'race'
+        and ${table.endsAt} is null
+      ) or (
+        ${table.kind} in ('timed', 'test')
+        and ${table.endsAt} is not null
+        and ${table.endsAt} > ${table.startsAt}
+        and ${table.endsAt} <= ${table.startsAt} + interval '31 days 1 hour'
+      )`,
+    ),
+    check(
+      "competitions_scheduled_until_approved_check",
+      sql`${table.approvalStatus} = 'approved' or ${table.state} = 'scheduled'`,
+    ),
+    check(
+      "competitions_cancelled_at_check",
+      sql`(
+        ${table.state} = 'cancelled'
+        and ${table.cancelledAt} is not null
+      ) or (
+        ${table.state} <> 'cancelled'
+        and ${table.cancelledAt} is null
+      )`,
+    ),
+    check(
+      "competitions_min_minutes_check",
+      sql`(
+        ${table.minMinutesPerDay} is null
+      ) or (
+        ${table.metric} = 'active_days'
+        and ${table.minMinutesPerDay} > 0
+      )`,
+    ),
+  ],
+).enableRLS();
+
+export const competitionEntries = pgTable(
+  "competition_entries",
+  {
+    competitionId: uuid("competition_id")
+      .notNull()
+      .references(() => competitions.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    groupId: uuid("group_id").notNull(),
+    joinedAt: timestamp("joined_at", { withTimezone: true }).notNull(),
+    withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
+    removedBy: uuid("removed_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    finalValue: numeric("final_value", {
+      precision: 14,
+      scale: 3,
+      mode: "number",
+    }),
+    finalRank: integer("final_rank"),
+    reachedAt: timestamp("reached_at", { withTimezone: true }),
+    sourceSessionId: uuid("source_session_id").references(
+      () => workoutSessions.id,
+      { onDelete: "set null" },
+    ),
+  },
+  (table) => [
+    primaryKey({ columns: [table.competitionId, table.userId] }),
+    index("competition_entries_user_id_idx").on(table.userId),
+    index("competition_entries_active_idx")
+      .on(table.competitionId)
+      .where(sql`${table.withdrawnAt} is null and ${table.removedAt} is null`),
+    foreignKey({
+      columns: [table.competitionId, table.groupId],
+      foreignColumns: [competitions.id, competitions.groupId],
+      name: "competition_entries_competition_group_fk",
+    }).onDelete("cascade"),
+  ],
+).enableRLS();
+
+export type Competition = typeof competitions.$inferSelect;
+export type NewCompetition = typeof competitions.$inferInsert;
+export type CompetitionEntry = typeof competitionEntries.$inferSelect;
+export type NewCompetitionEntry = typeof competitionEntries.$inferInsert;

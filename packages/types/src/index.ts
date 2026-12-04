@@ -258,6 +258,13 @@ export interface CommunityCrewSummary {
   weekPulse: CommunityCrewWeekPulse;
   highlightCount: number;
   activityCount: number;
+  /** Approved, live competitions in this crew. Pending requests are excluded. */
+  competitionCount?: number;
+  /**
+   * Pending request count for this crew. Omitted (not 0) when the viewer is
+   * not the current owner, or when the queue is empty.
+   */
+  competitionRequestCount?: number;
 }
 
 export interface CommunityProgressDay {
@@ -857,6 +864,153 @@ export interface HomeCrewHighlights {
   weekly: HomeCrewHighlightCount[];
 }
 
+export const competitionKinds = ["timed", "race", "test"] as const;
+export type CompetitionKind = (typeof competitionKinds)[number];
+
+export const competitionMetrics = [
+  "workout_count",
+  "distance",
+  "minutes",
+  "active_days",
+  "max_reps",
+  "heaviest_single",
+  "fastest_time",
+] as const;
+export type CompetitionMetric = (typeof competitionMetrics)[number];
+
+export const competitionStates = [
+  "scheduled",
+  "active",
+  "settling",
+  "ended",
+  "cancelled",
+] as const;
+export type CompetitionState = (typeof competitionStates)[number];
+
+export const competitionApprovalStatuses = [
+  "pending",
+  "approved",
+  "declined",
+  "expired",
+  "withdrawn",
+] as const;
+export type CompetitionApprovalStatus = (typeof competitionApprovalStatuses)[number];
+
+export const competitionDisplayUnits = ["mi", "km", "m", "lb", "kg"] as const;
+export type CompetitionDisplayUnit = (typeof competitionDisplayUnits)[number];
+
+export const competitionListStates = ["open", "ended"] as const;
+export type CompetitionListState = (typeof competitionListStates)[number];
+
+export const competitionDistanceSports = [
+  "run",
+  "walk",
+  "cycling",
+  "run_walk",
+] as const;
+export type CompetitionDistanceSport = (typeof competitionDistanceSports)[number];
+
+export const competitionSportFilters = [
+  ...competitionDistanceSports,
+  "strength_training",
+  "powerlifting",
+  "hiit",
+  "functional_fitness",
+  "other",
+] as const;
+export type CompetitionSportFilter = (typeof competitionSportFilters)[number];
+
+export const competitionWindows = ["this_week", "this_month", "custom"] as const;
+export type CompetitionWindow = (typeof competitionWindows)[number];
+
+export type CompetitionViewerRole = "owner" | "creator" | "member";
+
+export interface CompetitionViewerStatus {
+  role: CompetitionViewerRole;
+  joined: boolean;
+  removed: boolean;
+  rank?: number;
+  canJoin: boolean;
+  canLeave: boolean;
+  canCancel: boolean;
+  canRemove: boolean;
+  canApprove: boolean;
+  canDecline: boolean;
+  canWithdraw: boolean;
+  canEdit: boolean;
+}
+
+export interface CompetitionSummary {
+  id: string;
+  title: string;
+  kind: CompetitionKind;
+  metric: CompetitionMetric;
+  sportFilter: CompetitionSportFilter | null;
+  displayUnit: CompetitionDisplayUnit | null;
+  minMinutesPerDay: number | null;
+  startsAt: string;
+  endsAt: string | null;
+  timeZone: string;
+  state: CompetitionState;
+  approvalStatus: CompetitionApprovalStatus;
+  membersIn: number;
+  membersTotal: number;
+  viewer: CompetitionViewerStatus;
+}
+
+export interface CompetitionListResponse {
+  requests: CompetitionSummary[];
+  myRequests: CompetitionSummary[];
+  live: CompetitionSummary[];
+  starting: CompetitionSummary[];
+  ended: CompetitionSummary[];
+  cancelled: CompetitionSummary[];
+}
+
+export interface CompetitionStandingRow {
+  userId: string;
+  displayName: string;
+  avatar?: string | null;
+  rank: number | null;
+  tied: boolean;
+  value: number | null;
+  isViewer: boolean;
+}
+
+export interface CompetitionWinner {
+  userId: string;
+  displayName: string;
+  value: number;
+}
+
+export interface CompetitionRemovedFooterRow {
+  userId: string;
+  displayName: string;
+}
+
+export interface CompetitionLimits {
+  nextRequestAllowedDay: string | null;
+  openCount: number;
+  cap: number;
+}
+
+export interface CompetitionDetail extends CompetitionSummary {
+  headerStatus: string;
+  standings: CompetitionStandingRow[];
+  winners: CompetitionWinner[];
+  removedFooter: CompetitionRemovedFooterRow[] | null;
+  limits: CompetitionLimits;
+}
+
+export interface HomeCompetitionRow {
+  title: string;
+  id: string;
+  rank: number | null;
+  endsAt: string | null;
+  startsAt: string;
+  state: CompetitionState;
+}
+
 export interface HomeData {
   user: {
     id: string;
@@ -876,6 +1030,13 @@ export interface HomeData {
   goals?: HomeGoalSnapshot[];
   streak?: HomeStreak;
   crewHighlights?: HomeCrewHighlights;
+  /** Viewer's open joined competitions in the selected crew (max 2). */
+  competitions?: HomeCompetitionRow[];
+  /**
+   * Pending request count for the selected crew. Omitted (not 0) when the
+   * viewer is not the current owner, or when the queue is empty.
+   */
+  competitionRequestCount?: number;
 }
 
 export type CommunityFeedItem = WorkoutFeedItem | GeneralPostFeedItem;
@@ -889,6 +1050,13 @@ export interface CommunityData {
   nextCursor?: string | null;
   crew?: CommunityCrewSummary | null;
   stale?: boolean;
+  /** Approved competitions in the selected crew. Pending requests are excluded. */
+  competitionCount?: number;
+  /**
+   * Pending request count for the selected crew. Omitted (not 0) when the
+   * viewer is not the current owner, or when the queue is empty.
+   */
+  competitionRequestCount?: number;
 }
 
 export interface GeneralPostDetail extends GeneralPostFeedItem {
