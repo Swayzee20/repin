@@ -1,5 +1,17 @@
-import type { GoalKind, GoalMetric, HomeGoalSnapshot, WorkoutFeedItem } from "@repin/types";
-import { personFirstName, resolveUserDisplayName } from "@repin/types";
+import {
+  personFirstName,
+  resolveUserDisplayName,
+  type GoalKind,
+  type GoalMetric,
+  type HomeCompetitionRow,
+  type HomeGoalSnapshot,
+  type WorkoutFeedItem,
+} from "@repin/types";
+
+import {
+  homeComingUpCompetitionRows,
+  type HomeComingUpCompetitionRow,
+} from "./competitions-copy-home";
 
 import {
   formatZonedYmd,
@@ -87,6 +99,7 @@ export type HomeDeadlineRow = {
 };
 
 export type HomeComingUp = {
+  competitions: HomeComingUpCompetitionRow[];
   weekEndLine: string | null;
   deadline: HomeDeadlineRow | null;
 };
@@ -179,6 +192,7 @@ export function homeGoalRowModel(goal: HomeGoalSnapshot, now: Date): HomeGoalRow
 }
 
 export function homeComingUp(input: {
+  competitions?: readonly HomeCompetitionRow[];
   goals: readonly HomeGoalSnapshot[];
   displayed: readonly HomeGoalRowModel[];
   now: Date;
@@ -199,14 +213,23 @@ export function homeComingUp(input: {
     ? homeCopy.daysLeftThisWeek(remainingDays)
     : null;
   const deadline = soonestOneTimeDeadline(input.goals, input.now);
-  return { weekEndLine, deadline };
+  return {
+    competitions: homeComingUpCompetitionRows(input.competitions, input.now, input.timeZone),
+    weekEndLine,
+    deadline,
+  };
 }
 
-export function foldedDeadlineLine(comingUp: HomeComingUp) {
+export function foldedDeadlineLine(comingUp: HomeComingUp, inCard = false) {
+  if (inCard) return { left: null as string | null, right: null as string | null };
   if (!comingUp.deadline) return { left: comingUp.weekEndLine, right: null as string | null };
   const race = `${comingUp.deadline.title} · ${comingUp.deadline.weekday}`;
   if (comingUp.weekEndLine) return { left: comingUp.weekEndLine, right: race };
   return { left: race, right: null as string | null };
+}
+
+export function homeComingUpHasCardContent(comingUp: HomeComingUp) {
+  return Boolean(comingUp.weekEndLine || comingUp.deadline || comingUp.competitions.length);
 }
 
 export function isBehindPace(done: number, target: number, daysElapsed: number) {

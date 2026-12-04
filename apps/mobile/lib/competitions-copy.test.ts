@@ -11,6 +11,8 @@ import {
   competitionsCopy,
   competitionsCopyFamilyIds,
   competitionsCopyStrings,
+  competitionsHomeCopy,
+  competitionsHomeCopyFamilyIds,
   competitionsRequestChipLabel,
   competitionsRowAccessibility,
   competitionsRowTitle,
@@ -47,6 +49,17 @@ test("COM/LST/FRM/ST copy ids are present and never say group", () => {
   assert.match(competitionsRowAccessibility(2, 1), /1 request/);
   assert.equal(competitionsCopy["TST-06"], "Competition created");
   assert.equal(competitionsCopy["TST-07"], "Request sent to {owner}");
+});
+
+test("HOM copy ids are present and never say group", () => {
+  for (const id of competitionsHomeCopyFamilyIds) {
+    assert.equal(id in competitionsHomeCopy, true, id);
+  }
+  assertNoGroup("competitionsHomeCopy", competitionsHomeCopy);
+  assert.equal(competitionsHomeCopy["HOM-01"], "Coming up");
+  assert.equal(competitionsHomeCopy["HOM-04"], "Competition requests");
+  assert.equal(competitionsHomeCopy["HOM-06"], "Starts {date} · you’re in");
+  assert.equal(competitionsHomeCopy["VO-03"], "Competition requests, {N}");
 });
 
 test("owner copy uses the payload first name or a generic fallback", () => {

@@ -6,8 +6,12 @@ import {
 } from "@repin/types";
 import {
   communityRevampCopy,
+  competitionsHomeCopy,
   crewPromptLine,
   foldedDeadlineLine,
+  homeCompetitionRequestsAccessibility,
+  homeCompetitionRequestsValue,
+  homeComingUpHasCardContent,
   homeCopy,
   type HomeComingUp,
   type HomeGoalRowModel,
@@ -35,6 +39,7 @@ export const homeStreakDotMarker = 34;
 export const homeStreakDotCircle = 26;
 export const homeSnapshotCardPadding = spacing.lg;
 export const homeViewGoalsHeight = size.hit;
+export const homeCompetitionRequestsRowHeight = size.primary;
 
 export function homeSnapshotSkeletonHeight() {
   return homeSnapshotCardPadding * 2
@@ -122,6 +127,7 @@ export function HomeStreakDots({
 
 export function HomeSnapshotCard({
   comingUp,
+  comingUpInCard = false,
   goals,
   occurredAt,
   onOpenGoal,
@@ -130,6 +136,7 @@ export function HomeSnapshotCard({
   weeks,
 }: {
   comingUp: HomeComingUp;
+  comingUpInCard?: boolean;
   goals: HomeGoalRowModel[];
   occurredAt: string[];
   onOpenGoal: (id: string) => void;
@@ -137,7 +144,7 @@ export function HomeSnapshotCard({
   weekCount: number;
   weeks: number;
 }) {
-  const footer = foldedDeadlineLine(comingUp);
+  const footer = foldedDeadlineLine(comingUp, comingUpInCard);
   const deadline = comingUp.deadline;
   return (
     <Card>
@@ -225,29 +232,66 @@ export function HomeThisWeekCard({
 
 export function HomeComingUpCard({
   comingUp,
+  onOpenCompetition,
   onOpenGoal,
 }: {
   comingUp: HomeComingUp;
+  onOpenCompetition?: (id: string) => void;
   onOpenGoal: (id: string) => void;
 }) {
-  if (!comingUp.weekEndLine && !comingUp.deadline) return null;
+  if (!homeComingUpHasCardContent(comingUp)) return null;
   const deadline = comingUp.deadline;
+  const stackedAfterCompetitions = comingUp.competitions.length > 0;
   return (
     <View>
       <SectionLabel style={styles.sectionLabel}>{homeCopy.comingUp}</SectionLabel>
       <Card style={styles.comingUpCard}>
+        {comingUp.competitions.map((row, index) => (
+          <View key={row.id} style={index > 0 ? styles.comingUpDivider : undefined}>
+            <ListRow
+              accessibilityLabel={row.accessibilityLabel}
+              detail={row.subtitle}
+              label={row.title}
+              onPress={() => onOpenCompetition?.(row.id)}
+            />
+          </View>
+        ))}
         {deadline ? (
-          <ListRow
-            label={deadline.title}
-            onPress={() => onOpenGoal(deadline.goalId)}
-            value={deadline.weekday}
-          />
+          <View style={stackedAfterCompetitions ? styles.comingUpDivider : undefined}>
+            <ListRow
+              label={deadline.title}
+              onPress={() => onOpenGoal(deadline.goalId)}
+              value={deadline.weekday}
+            />
+          </View>
         ) : null}
         {comingUp.weekEndLine ? (
-          <Text style={[styles.comingUpWeek, comingUp.deadline && styles.comingUpWeekAfter]}>{comingUp.weekEndLine}</Text>
+          <Text style={[
+            styles.comingUpWeek,
+            (Boolean(deadline) || stackedAfterCompetitions) && styles.comingUpWeekAfter,
+          ]}>{comingUp.weekEndLine}</Text>
         ) : null}
       </Card>
     </View>
+  );
+}
+
+export function HomeCompetitionRequestsRow({
+  count,
+  onPress,
+}: {
+  count: number;
+  onPress: () => void;
+}) {
+  return (
+    <Card style={styles.requestsCard}>
+      <ListRow
+        accessibilityLabel={homeCompetitionRequestsAccessibility(count)}
+        label={competitionsHomeCopy["HOM-04"]}
+        onPress={onPress}
+        value={homeCompetitionRequestsValue(count)}
+      />
+    </Card>
   );
 }
 
@@ -556,11 +600,16 @@ const styles = StyleSheet.create({
   footerRight: { color: colors.inkSoft, ...type.bodySmall },
   sectionLabel: { marginBottom: spacing.sm },
   comingUpCard: { paddingHorizontal: 0, paddingVertical: spacing.xs },
+  comingUpDivider: {
+    borderTopColor: colors.border,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   comingUpWeek: { color: colors.inkSoft, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, ...type.bodySmall },
   comingUpWeekAfter: {
     borderTopColor: colors.border,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
+  requestsCard: { marginTop: spacing.md, paddingHorizontal: 0, paddingVertical: 0 },
   viewGoals: { alignSelf: "flex-end", justifyContent: "center", minHeight: size.hit },
   viewGoalsText: { color: colors.brand, ...type.label },
   crewEyebrowRow: { alignItems: "baseline", flexDirection: "row", gap: spacing.sm },

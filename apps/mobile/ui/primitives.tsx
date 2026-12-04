@@ -146,19 +146,25 @@ export function SegmentedControl<T extends string>({
 }
 
 export function ListRow({
+  accessibilityLabel: accessibilityLabelOverride,
+  detail,
   label,
   leading,
   onPress,
   value,
 }: {
+  accessibilityLabel?: string;
+  detail?: string;
   label: string;
   leading?: ReactNode;
   onPress: () => void;
   value?: string;
 }) {
+  const accessibilityLabel = accessibilityLabelOverride
+    ?? (detail ? `${label}, ${detail}` : value ? `${label}, ${value}` : label);
   return (
     <Pressable
-      accessibilityLabel={value ? `${label}, ${value}` : label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
       onPress={onPress}
       style={(state) => [
@@ -168,7 +174,10 @@ export function ListRow({
       ]}
     >
       {leading ? <View style={styles.listLeading}>{leading}</View> : null}
-      <Text style={styles.listLabel}>{label}</Text>
+      <View style={styles.listCopy}>
+        <Text numberOfLines={1} style={detail ? styles.listLabelStacked : styles.listLabel}>{label}</Text>
+        {detail ? <Text numberOfLines={1} style={styles.listDetail}>{detail}</Text> : null}
+      </View>
       <View style={styles.listTrailing}>
         {value ? <Text style={styles.listValue}>{value}</Text> : null}
         <Chevron />
@@ -236,11 +245,26 @@ const styles = StyleSheet.create({
   listLeading: {
     flexShrink: 0,
   },
+  listCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
   listLabel: {
     ...type.body,
     color: colors.ink,
-    flex: 1,
     fontFamily: fonts.semibold,
+  },
+  listLabelStacked: {
+    color: colors.ink,
+    fontFamily: fonts.bold,
+    fontSize: type.bodySmall.fontSize,
+    lineHeight: type.bodySmall.lineHeight,
+  },
+  listDetail: {
+    color: colors.muted,
+    fontFamily: fonts.medium,
+    fontSize: type.micro.fontSize,
+    lineHeight: type.micro.lineHeight,
   },
   listTrailing: {
     alignItems: "center",

@@ -29,8 +29,8 @@ export function homeHighlightLimit(shortScreen: boolean) {
   return shortScreen ? HOME_HIGHLIGHT_LIMIT_SHORT : HOME_HIGHLIGHT_LIMIT;
 }
 
-export function homeComingUpInCard(mode: string) {
-  return mode === "twoPane";
+export function homeComingUpInCard(mode: string, competitionCount = 0) {
+  return competitionCount > 0 || mode === "twoPane";
 }
 
 export function homeHighlightsInCrewPane() {
