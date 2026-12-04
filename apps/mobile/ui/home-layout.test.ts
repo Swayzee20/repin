@@ -13,7 +13,9 @@ import {
   HOME_HIGHLIGHT_LIMIT_SHORT,
   HOME_PROMPT_LIMIT_FOLDED,
   HOME_PROMPT_LIMIT_SHORT,
+  competitionsHomeCopy,
   homeCopy,
+  homeShowsCompetitionRequests,
   ringFillSweepDeg,
 } from "@repin/validation";
 
@@ -64,6 +66,13 @@ test("folded Home shows one goal row; unfolded shows three; short screens cap pr
   assert.equal(homeIsShortScreen("wide", 700), false);
   assert.equal(homeComingUpInCard("twoPane"), true);
   assert.equal(homeComingUpInCard("compact"), false);
+  assert.equal(homeComingUpInCard("wide"), false);
+  assert.equal(homeComingUpInCard("twoPane", 0), true);
+  assert.equal(homeComingUpInCard("compact", 0), false);
+  assert.equal(homeComingUpInCard("wide", 0), false);
+  assert.equal(homeComingUpInCard("twoPane", 1), true);
+  assert.equal(homeComingUpInCard("compact", 1), true);
+  assert.equal(homeComingUpInCard("wide", 2), true);
   assert.equal(homeHighlightsInCrewPane(), true);
 });
 
@@ -166,6 +175,68 @@ test("Home loading skeleton uses the loaded snapshot dimensions and last-known c
   assert.match(source("./community-revamp.tsx"), /communityEntryRowHeight/);
   assert.match(source("./community-revamp.tsx"), /crewHeaderStripCompactHeight/);
   assert.match(source("./community-revamp.tsx"), /cache\?\.pinnedPostShown === true/);
+});
+
+test("Coming up card shows on every layout when a joined competition is present", () => {
+  assert.equal(homeComingUpInCard("compact", 1), true);
+  assert.equal(homeComingUpInCard("wide", 1), true);
+  assert.equal(homeComingUpInCard("twoPane", 1), true);
+  assert.equal(homeComingUpInCard("compact", 0), false);
+  assert.equal(homeComingUpInCard("wide", 0), false);
+  assert.equal(homeComingUpInCard("twoPane", 0), true);
+  assert.match(homeScreen, /homeComingUpInCard\(mode, comingUp\.competitions\.length\)/);
+  assert.match(homeScreen, /comingUpInCard=\{comingUpCard\}/);
+  assert.match(homeScreen, /onOpenCompetition/);
+  assert.match(homeScreen, /competitionsDetailHref/);
+  assert.match(homeScreen, /competitionsCommunityParams/);
+  assert.match(homeScreen, /competitionsListHref/);
+  assert.match(homeScreen, /pathname: "\/community"/);
+  assert.match(homeScreen, /section: "requests"/);
+  assert.match(homeUi, /comingUpInCard = false/);
+  assert.match(homeUi, /foldedDeadlineLine\(comingUp, comingUpInCard\)/);
+  assert.match(homeUi, /comingUp\.competitions\.map/);
+  assert.match(homeUi, /onOpenCompetition\?\.\(row\.id\)/);
+  assert.match(homeUi, /homeComingUpHasCardContent/);
+  assert.equal(homeUi.includes("homeComingUpInCard"), false);
+});
+
+test("Competition requests row sits under the crew eyebrow, above Highlights, and hides when omitted", () => {
+  assert.equal(homeShowsCompetitionRequests(undefined), false);
+  assert.equal(homeShowsCompetitionRequests(0), false);
+  assert.equal(homeShowsCompetitionRequests(2), true);
+  assert.equal(competitionsHomeCopy["HOM-04"], "Competition requests");
+  assert.equal(competitionsHomeCopy["HOM-04"].toLowerCase().includes("group"), false);
+  assert.equal(competitionsHomeCopy["HOM-06"].toLowerCase().includes("group"), false);
+  assert.match(homeUi, /export function HomeCompetitionRequestsRow/);
+  assert.match(homeUi, /homeCompetitionRequestsRowHeight = size\.primary/);
+  assert.match(homeUi, /competitionsHomeCopy\["HOM-04"\]/);
+  assert.match(homeUi, /homeCompetitionRequestsAccessibility/);
+  assert.match(homeScreen, /HomeCompetitionRequestsRow/);
+  assert.match(homeScreen, /homeShowsCompetitionRequests/);
+  const requestsAt = homeScreen.indexOf("<HomeCompetitionRequestsRow");
+  const highlightsAt = homeScreen.indexOf("<HomeHighlights");
+  const eyebrowAt = homeScreen.indexOf("<HomeCrewEyebrow");
+  assert.ok(requestsAt > 0);
+  assert.ok(highlightsAt > requestsAt);
+  assert.ok(eyebrowAt > 0 && eyebrowAt < requestsAt);
+  assert.match(homeScreen, /showCompetitionRequests && selectedGroup/);
+  assert.equal(size.primary, 52);
+  assert.equal(size.hit, 44);
+});
+
+test("Home competition taps use the PR3 routes and 52 pt rows", () => {
+  assert.match(homeScreen, /competitionsDetailHref\(\{[\s\S]*competitionId,[\s\S]*groupId: selectedGroup\.id/);
+  assert.match(homeScreen, /competitionsListHref\(\{[\s\S]*groupId: selectedGroup\.id,[\s\S]*section: "requests"/);
+  assert.match(homeScreen, /pane: "competitions"|competitionsCommunityParams/);
+  assert.match(homeUi, /minHeight: size\.primary|ListRow/);
+  assert.match(source("./primitives.tsx"), /minHeight: size\.primary/);
+  assert.match(source("./primitives.tsx"), /listLabelStacked/);
+  assert.match(source("./primitives.tsx"), /listDetail/);
+  assert.match(homeUi, /HomeLoadingSkeleton[\s\S]*skelViewGoals/);
+  assert.equal(homeUi.includes("skelComingUp"), false);
+  assert.equal(homeUi.includes("skelRequests"), false);
+  assert.match(homeScreen, /dashboardData\?\.competitions/);
+  assert.match(homeScreen, /dashboardData\?\.competitionRequestCount/);
 });
 
 test("Highlights and Activity share the same brand Bold 13 section-label style", () => {

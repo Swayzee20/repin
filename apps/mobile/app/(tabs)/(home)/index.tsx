@@ -14,6 +14,7 @@ import {
   HOME_HIGHLIGHT_LIMIT,
   homeComingUp,
   homeGoalRowModel,
+  homeShowsCompetitionRequests,
   selectHomeGoals,
 } from "@repin/validation";
 import type { Session } from "@supabase/supabase-js";
@@ -38,6 +39,11 @@ import {
 } from "../../../lib/data-freshness";
 import { useMainTabs } from "../../../ui/main-tabs-context";
 import { workoutMenuItems } from "../../../lib/content-menu";
+import {
+  competitionsCommunityParams,
+  competitionsDetailHref,
+  competitionsListHref,
+} from "../../../lib/competitions-routes";
 import { useGoalBadgeUndo } from "../../../lib/goal-badge-actions";
 import { usePrBadgeUndo } from "../../../lib/pr-badge-actions";
 import { LoadingState } from "../../../ui/components";
@@ -47,6 +53,7 @@ import { useModeration } from "../../../ui/moderation";
 import {
   HomeActivity,
   HomeComingUpCard,
+  HomeCompetitionRequestsRow,
   HomeCrewEyebrow,
   HomeErrorCards,
   HomeGreeting,
@@ -292,6 +299,7 @@ export default function HomeScreen() {
     homeGoalRowModel(goal, now),
   );
   const comingUp = homeComingUp({
+    competitions: dashboardData?.competitions,
     goals,
     displayed: visibleGoals,
     now,
@@ -304,7 +312,9 @@ export default function HomeScreen() {
     limit: highlightLimit,
   });
   const prompts = (dashboardData?.communityWorkouts ?? []).slice(0, homePromptLimit(mode, shortScreen));
-  const comingUpCard = homeComingUpInCard(mode);
+  const comingUpCard = homeComingUpInCard(mode, comingUp.competitions.length);
+  const requestCount = dashboardData?.competitionRequestCount;
+  const showCompetitionRequests = homeShowsCompetitionRequests(requestCount);
 
   return (
     <View style={[styles.safeArea, styles.homeSafeArea, tabScreenTopStyle(insets.top)]}>
@@ -339,6 +349,7 @@ export default function HomeScreen() {
                     ) : (
                       <HomeSnapshotCard
                         comingUp={comingUp}
+                        comingUpInCard={comingUpCard}
                         goals={visibleGoals}
                         occurredAt={dashboardData.snapshot.workoutOccurredAtThisWeek}
                         onOpenGoal={(id) => router.push(`/goals/${id}`)}
@@ -356,6 +367,23 @@ export default function HomeScreen() {
                       <View style={styles.comingUp}>
                         <HomeComingUpCard
                           comingUp={comingUp}
+                          onOpenCompetition={selectedGroup ? (competitionId) => {
+                            setTabGroupId(selectedGroup.id);
+                            if (mode === "twoPane") {
+                              router.navigate({
+                                pathname: "/community",
+                                params: competitionsCommunityParams({
+                                  competitionId,
+                                  groupId: selectedGroup.id,
+                                }),
+                              });
+                              return;
+                            }
+                            router.push(competitionsDetailHref({
+                              competitionId,
+                              groupId: selectedGroup.id,
+                            }));
+                          } : undefined}
                           onOpenGoal={(id) => router.push(`/goals/${id}`)}
                         />
                       </View>
@@ -380,6 +408,30 @@ export default function HomeScreen() {
                 </>
               ) : dashboardData ? (
                 <>
+                  {showCompetitionRequests && selectedGroup && requestCount != null ? (
+                    <ScrollAnchor id="home-competition-requests">
+                      <HomeCompetitionRequestsRow
+                        count={requestCount}
+                        onPress={() => {
+                          setTabGroupId(selectedGroup.id);
+                          if (mode === "twoPane") {
+                            router.navigate({
+                              pathname: "/community",
+                              params: competitionsCommunityParams({
+                                groupId: selectedGroup.id,
+                                section: "requests",
+                              }),
+                            });
+                            return;
+                          }
+                          router.push(competitionsListHref({
+                            groupId: selectedGroup.id,
+                            section: "requests",
+                          }));
+                        }}
+                      />
+                    </ScrollAnchor>
+                  ) : null}
                   <HomeHighlights
                     onSeeAll={selectedGroup ? () => {
                       setTabGroupId(selectedGroup.id);
@@ -607,6 +659,15 @@ function layoutPreviewHome(): HomeData {
       ],
       workoutsThisWeek: 3,
     },
+    competitions: [{
+      endsAt: "2026-11-26T06:00:00.000Z",
+      id: "comp-miles",
+      rank: 3,
+      startsAt: "2026-11-01T05:00:00.000Z",
+      state: "active",
+      title: "Most miles · Nov",
+    }],
+    competitionRequestCount: 2,
     streak: { weeks: 4 },
     user: {
       createdAt: "2026-01-01T00:00:00.000Z",

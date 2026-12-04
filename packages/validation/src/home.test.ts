@@ -3,8 +3,16 @@ import { test } from "node:test";
 
 /* eslint-disable @typescript-eslint/no-floating-promises */
 
-import type { HomeGoalSnapshot } from "@repin/types";
+import type { HomeCompetitionRow, HomeGoalSnapshot } from "@repin/types";
 
+import {
+  competitionsHomeCopy,
+  formatHomeCompetitionDate,
+  homeComingUpCompetitionRows,
+  homeCompetitionRankOrdinal,
+  homeCompetitionRequestsAccessibility,
+  homeShowsCompetitionRequests,
+} from "./competitions-copy-home";
 import {
   HOME_RING_LABEL_MAX,
   countWeeklyStreak,
@@ -16,6 +24,7 @@ import {
   formatRingNumber,
   highlightRows,
   homeComingUp,
+  homeComingUpHasCardContent,
   homeCopy,
   homeGoalRowModel,
   homeStreakLabel,
@@ -207,7 +216,12 @@ test("week-end deadline shows only when behind and 1-3 days remain", () => {
   assert.equal(coming.weekEndLine, "3 days left this week");
   assert.equal(coming.deadline?.title, "5K race");
   assert.equal(coming.deadline?.weekday, "Fri");
+  assert.deepEqual(coming.competitions, []);
   assert.deepEqual(foldedDeadlineLine(coming), {
+    left: "3 days left this week",
+    right: "5K race · Fri",
+  });
+  assert.deepEqual(foldedDeadlineLine(coming, false), {
     left: "3 days left this week",
     right: "5K race · Fri",
   });
@@ -274,6 +288,184 @@ test("crew prompt copy and highlight rows match the board", () => {
   assert.equal(homeCopy.yourCrew.includes("GROUP"), false);
 });
 
+test("Coming up competition rows are a pure function of the server field and now", () => {
+  const now = wednesday();
+  const live = competitionRow({
+    endsAt: "2026-11-26T06:00:00.000Z",
+    id: "live",
+    rank: 3,
+    state: "active",
+    title: "Most miles · Nov",
+  });
+  const scheduled = competitionRow({
+    endsAt: "2026-12-15T06:00:00.000Z",
+    id: "soon",
+    rank: null,
+    startsAt: "2026-12-01T06:00:00.000Z",
+    state: "scheduled",
+    title: "Most workouts · Dec",
+  });
+  const coming = homeComingUp({
+    competitions: [live, scheduled],
+    displayed: [homeGoalRowModel(volumeGoal(), now)],
+    goals: [volumeGoal(), raceGoal()],
+    now,
+    timeZone: chicago,
+  });
+  assert.equal(coming.competitions.length, 2);
+  assert.equal(coming.competitions[0]?.title, "Most miles · Nov");
+  assert.equal(coming.competitions[0]?.subtitle, "Ends in 8 days · you’re 3rd");
+  assert.equal(
+    coming.competitions[0]?.accessibilityLabel,
+    "Most miles · Nov, ends in 8 days, you’re 3rd",
+  );
+  assert.equal(coming.competitions[1]?.subtitle, "Starts Dec 1 · you’re in");
+  assert.equal(
+    coming.competitions[1]?.accessibilityLabel,
+    "Most workouts · Dec, starts Dec 1, you’re in",
+  );
+  assert.equal(coming.deadline?.title, "5K race");
+  assert.equal(coming.weekEndLine, "3 days left this week");
+  assert.equal(homeComingUpHasCardContent(coming), true);
+  assert.equal(homeCompetitionRankOrdinal(1), "1st");
+  assert.equal(homeCompetitionRankOrdinal(2), "2nd");
+  assert.equal(homeCompetitionRankOrdinal(3), "3rd");
+  assert.equal(homeCompetitionRankOrdinal(11), "11th");
+  assert.equal(formatHomeCompetitionDate(new Date("2026-12-01T06:00:00.000Z"), chicago), "Dec 1");
+});
+
+test("Coming up omits pending, cancelled, ended, and removed-from rows", () => {
+  const now = wednesday();
+  const rows = homeComingUpCompetitionRows([
+    competitionRow({ id: "ended", state: "ended", title: "Old" }),
+    competitionRow({ id: "cancelled", state: "cancelled", title: "Cancelled" }),
+    competitionRow({
+      endsAt: "2026-11-19T05:00:00.000Z",
+      id: "today",
+      rank: 1,
+      state: "active",
+      title: "Most miles · today",
+    }),
+  ], now, chicago);
+  assert.deepEqual(rows.map((row) => row.id), ["today"]);
+  assert.equal(rows[0]?.subtitle, "Ends today · you’re 1st");
+  assert.deepEqual(homeComingUpCompetitionRows(undefined, now, chicago), []);
+  assert.deepEqual(homeComingUpCompetitionRows([], now, chicago), []);
+});
+
+test("live countdown variants and scheduled copy follow HOM-03 and HOM-06", () => {
+  const now = wednesday();
+  const today = homeComingUpCompetitionRows([
+    competitionRow({
+      endsAt: "2026-11-19T05:00:00.000Z",
+      id: "today",
+      rank: 2,
+      state: "active",
+    }),
+  ], now, chicago);
+  assert.equal(today[0]?.subtitle, "Ends today · you’re 2nd");
+
+  const oneDay = homeComingUpCompetitionRows([
+    competitionRow({
+      endsAt: "2026-11-19T06:00:00.000Z",
+      id: "one",
+      rank: 1,
+      state: "active",
+    }),
+  ], now, chicago);
+  assert.equal(oneDay[0]?.subtitle, "Ends in 1 day · you’re 1st");
+
+  const grace = homeComingUpCompetitionRows([
+    competitionRow({
+      endsAt: "2026-11-18T20:00:00.000Z",
+      id: "grace",
+      rank: 4,
+      state: "settling",
+    }),
+  ], now, chicago);
+  assert.equal(grace[0]?.subtitle, "Ends today · you’re 4th");
+  assert.equal(competitionsHomeCopy["HOM-06"], "Starts {date} · you’re in");
+  assert.equal(competitionsHomeCopy["HOM-04"], "Competition requests");
+});
+
+test("Coming up visibility matrix: competition × deadline × week-end × layout", () => {
+  const now = wednesday();
+  const displayed = [homeGoalRowModel(volumeGoal(), now)];
+  const withDeadline = homeComingUp({
+    displayed,
+    goals: [volumeGoal(), raceGoal()],
+    now,
+    timeZone: chicago,
+  });
+  const withCompetition = homeComingUp({
+    competitions: [competitionRow({
+      endsAt: "2026-11-26T06:00:00.000Z",
+      rank: 3,
+      state: "active",
+      title: "Most miles · Nov",
+    })],
+    displayed,
+    goals: [volumeGoal(), raceGoal()],
+    now,
+    timeZone: chicago,
+  });
+  const competitionOnly = homeComingUp({
+    competitions: [competitionRow({
+      endsAt: "2026-11-26T06:00:00.000Z",
+      rank: 3,
+      state: "active",
+      title: "Most miles · Nov",
+    })],
+    displayed: [homeGoalRowModel(volumeGoal({
+      currentDisplay: 4,
+      progress: { current: 4, target: 4, ratio: 1, label: "4/4", periodLabel: null, lastQualifyingLabel: null },
+    }), now)],
+    goals: [volumeGoal({
+      currentDisplay: 4,
+      progress: { current: 4, target: 4, ratio: 1, label: "4/4", periodLabel: null, lastQualifyingLabel: null },
+    })],
+    now,
+    timeZone: chicago,
+  });
+
+  assert.equal(withDeadline.competitions.length, 0);
+  assert.ok(withDeadline.deadline);
+  assert.ok(withDeadline.weekEndLine);
+  assert.deepEqual(foldedDeadlineLine(withDeadline, false), {
+    left: "3 days left this week",
+    right: "5K race · Fri",
+  });
+  assert.deepEqual(foldedDeadlineLine(withDeadline, true), { left: null, right: null });
+
+  assert.equal(withCompetition.competitions.length, 1);
+  assert.ok(withCompetition.deadline);
+  assert.ok(withCompetition.weekEndLine);
+  assert.deepEqual(foldedDeadlineLine(withCompetition, true), { left: null, right: null });
+  assert.equal(withCompetition.deadline?.title, "5K race");
+  assert.equal(withCompetition.weekEndLine, "3 days left this week");
+  assert.equal(
+    `${withCompetition.deadline?.title} · ${withCompetition.deadline?.weekday}`,
+    "5K race · Fri",
+  );
+
+  assert.equal(competitionOnly.competitions.length, 1);
+  assert.equal(competitionOnly.deadline, null);
+  assert.equal(competitionOnly.weekEndLine, null);
+  assert.deepEqual(foldedDeadlineLine(competitionOnly, true), { left: null, right: null });
+  assert.deepEqual(foldedDeadlineLine(competitionOnly, false), { left: null, right: null });
+});
+
+test("owner request count is hidden when the field is omitted or 0", () => {
+  assert.equal(homeShowsCompetitionRequests(undefined), false);
+  assert.equal(homeShowsCompetitionRequests(0), false);
+  assert.equal(homeShowsCompetitionRequests(1), true);
+  assert.equal(homeShowsCompetitionRequests(2), true);
+  assert.equal(homeCompetitionRequestsAccessibility(2), "Competition requests, 2");
+  assert.equal(homeCopy.yourCrew.toLowerCase().includes("group"), false);
+  assert.equal(competitionsHomeCopy["HOM-04"].toLowerCase().includes("group"), false);
+  assert.equal(competitionsHomeCopy["HOM-06"].toLowerCase().includes("group"), false);
+});
+
 test("ring fill leaves an 8 degree surface gap while in progress", () => {
   assert.equal(ringFillSweepDeg(0, 8), 0);
   assert.equal(ringFillSweepDeg(1, 8), 360);
@@ -285,6 +477,18 @@ test("ring fill leaves an 8 degree surface gap while in progress", () => {
 
 function wednesday() {
   return new Date("2026-11-18T21:41:00.000Z");
+}
+
+function competitionRow(overrides: Partial<HomeCompetitionRow> = {}): HomeCompetitionRow {
+  return {
+    endsAt: "2026-11-30T06:00:00.000Z",
+    id: "comp-1",
+    rank: 3,
+    startsAt: "2026-11-01T05:00:00.000Z",
+    state: "active",
+    title: "Most miles · Nov",
+    ...overrides,
+  };
 }
 
 function raceGoal(overrides: Partial<HomeGoalSnapshot> = {}): HomeGoalSnapshot {
