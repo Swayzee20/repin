@@ -218,6 +218,7 @@ export {
   formatRingNumber,
   highlightRows,
   homeComingUp,
+  homeComingUpHasCardContent,
   homeCopy,
   homeGoalRowModel,
   homeStreakLabel,
@@ -290,6 +291,18 @@ export {
   staleCompetitionsCopy,
   weekLimitNotice,
 } from "./competitions-copy";
+
+export {
+  competitionsHomeCopy,
+  competitionsHomeCopyFamilyIds,
+  formatHomeCompetitionDate,
+  homeComingUpCompetitionRows,
+  homeCompetitionRankOrdinal,
+  homeCompetitionRequestsAccessibility,
+  homeCompetitionRequestsValue,
+  homeShowsCompetitionRequests,
+  type HomeComingUpCompetitionRow,
+} from "./competitions-copy-home";
 
 export {
   cancelConfirmBody,
