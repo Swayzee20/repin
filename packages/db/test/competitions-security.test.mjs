@@ -353,7 +353,13 @@ test("competitions schema, RLS, visibility, checks, and cascades", async () => {
       select
         c.relname,
         c.relforcerowsecurity,
-        owner.rolbypassrls and not owner.rolsuper as owner_granted_bypassrls
+        owner.rolname as owner_name,
+        owner.rolbypassrls,
+        owner.rolsuper,
+        owner.rolname in ('anon', 'authenticated')
+          or pg_has_role('anon', owner.oid, 'MEMBER')
+          or pg_has_role('authenticated', owner.oid, 'MEMBER')
+          as owner_client_assumable
       from pg_class as c
       join pg_namespace as n on n.oid = c.relnamespace
       join pg_roles as owner on owner.oid = c.relowner
@@ -364,9 +370,8 @@ test("competitions schema, RLS, visibility, checks, and cascades", async () => {
     assert.equal(protection.rows.length, 2);
     for (const row of protection.rows) {
       assert.equal(row.relforcerowsecurity, true, row.relname);
-      // Superuser table owners (local postgres / hosted supabase) always
-      // bypass FORCE RLS. A non-superuser owner must not have BYPASSRLS.
-      assert.equal(row.owner_granted_bypassrls, false, row.relname);
+      // A postgres-like owner with BYPASSRLS is OK. A client-assumable owner is not.
+      assert.equal(row.owner_client_assumable, false, row.relname);
     }
 
     await client.query("update groups set closed_at = now() where id = $1", [crew.id]);
@@ -528,6 +533,90 @@ test("competitions schema, RLS, visibility, checks, and cascades", async () => {
   }
 });
 
+test("competitions preflight allows a postgres-like BYPASSRLS owner and rejects a client-assumable owner", async () => {
+  const testUrl = await recreateDatabase("repin_competitions_owner_preflight_test");
+  process.env.DATABASE_URL = testUrl;
+  const client = new Client({ connectionString: testUrl });
+  await client.connect();
+  const hostedOwner = "repin_competitions_hosted_owner";
+
+  try {
+    await prepareDatabase(client);
+    await runDrizzleMigrate(testUrl);
+    await applySupabaseMigrations(client);
+
+    const sqlFile = await readFile(
+      path.join(repoRoot, "supabase/migrations/20261204020230_competitions.sql"),
+      "utf8",
+    );
+    assert.match(
+      sqlFile,
+      /Table owner of % must not be a client role or assumable by anon\/authenticated/,
+    );
+    assert.doesNotMatch(
+      sqlFile,
+      /Table owner of % has BYPASSRLS; do not grant BYPASSRLS/,
+    );
+    assert.doesNotMatch(sqlFile, /\$preflight\$|\$api_grants\$/);
+    const preflight = extractCompetitionsPreflight(sqlFile);
+
+    await dropHostedOwnerRole(client, hostedOwner);
+    // Throwaway loopback role only: mimics hosted Supabase postgres
+    // (rolsuper=false, rolbypassrls=true). Never used outside this test.
+    await client.query(`create role ${hostedOwner} nologin nosuperuser bypassrls`);
+    await client.query(`alter table public.competitions owner to ${hostedOwner}`);
+    await client.query(`alter table public.competition_entries owner to ${hostedOwner}`);
+
+    const ownerState = await client.query(`
+      select
+        owner.rolname,
+        owner.rolsuper,
+        owner.rolbypassrls,
+        owner.rolname in ('anon', 'authenticated')
+          or pg_has_role('anon', owner.oid, 'MEMBER')
+          or pg_has_role('authenticated', owner.oid, 'MEMBER')
+          as owner_client_assumable
+      from pg_class as c
+      join pg_namespace as n on n.oid = c.relnamespace
+      join pg_roles as owner on owner.oid = c.relowner
+      where n.nspname = 'public'
+        and c.relname in ('competitions', 'competition_entries')
+    `);
+    assert.equal(ownerState.rows.length, 2);
+    for (const row of ownerState.rows) {
+      assert.equal(row.rolname, hostedOwner);
+      assert.equal(row.rolsuper, false);
+      assert.equal(row.rolbypassrls, true);
+      assert.equal(row.owner_client_assumable, false);
+    }
+
+    await client.query(preflight);
+
+    await client.query(`grant ${hostedOwner} to authenticated`);
+    await assert.rejects(
+      () => client.query(preflight),
+      (error) => {
+        assert.match(
+          error.message,
+          /Table owner of competitions must not be a client role or assumable by anon\/authenticated/,
+        );
+        return true;
+      },
+    );
+  } finally {
+    try {
+      await dropHostedOwnerRole(client, hostedOwner);
+    } finally {
+      await client.end();
+      if (globalThis.repinPool) {
+        await globalThis.repinPool.end();
+        globalThis.repinPool = undefined;
+        globalThis.repinDatabase = undefined;
+      }
+    }
+  }
+});
+
 async function insertCompetition(client, input) {
   const id = input.id ?? crypto.randomUUID();
   await client.query(
@@ -594,17 +683,52 @@ async function count(client, text, params = []) {
   return result.rows[0].n;
 }
 
-async function recreateDatabase() {
+async function recreateDatabase(database = "repin_competitions_security_test") {
   assertLocalDatabaseUrl(sourceUrl);
   const admin = new Client({ connectionString: withDatabase(sourceUrl, "postgres") });
   await admin.connect();
   try {
-    await admin.query("drop database if exists repin_competitions_security_test with (force)");
-    await admin.query("create database repin_competitions_security_test");
+    await admin.query(`drop database if exists ${database} with (force)`);
+    await admin.query(`create database ${database}`);
   } finally {
     await admin.end();
   }
-  return withDatabase(sourceUrl, "repin_competitions_security_test");
+  return withDatabase(sourceUrl, database);
+}
+
+async function dropHostedOwnerRole(client, roleName) {
+  try {
+    await client.query(`reassign owned by ${roleName} to current_user`);
+  } catch {
+    // Role may not exist yet.
+  }
+  try {
+    await client.query(`revoke ${roleName} from authenticated`);
+  } catch {
+    // Membership may not exist.
+  }
+  try {
+    await client.query(`revoke ${roleName} from anon`);
+  } catch {
+    // Membership may not exist.
+  }
+  try {
+    await client.query(`drop role if exists ${roleName}`);
+  } catch {
+    // Best-effort cluster cleanup; the database itself is throwaway.
+  }
+}
+
+function extractCompetitionsPreflight(sqlFile) {
+  const start = sqlFile.indexOf("do $$");
+  const endMarker = "end $$;";
+  const end = sqlFile.indexOf(endMarker, start);
+  assert.ok(start >= 0 && end > start, "competitions preflight block");
+  const preflight = sqlFile.slice(start, end + endMarker.length);
+  assert.match(preflight, /^do \$\$/);
+  assert.match(preflight, /pg_catalog\.pg_has_role\('anon', owner\.oid, 'MEMBER'\)/);
+  assert.match(preflight, /pg_catalog\.pg_has_role\('authenticated', owner\.oid, 'MEMBER'\)/);
+  return preflight;
 }
 
 function withDatabase(connectionString, database) {

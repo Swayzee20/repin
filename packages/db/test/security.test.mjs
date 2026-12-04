@@ -3277,7 +3277,7 @@ async function applySupabaseMigrations(client) {
     "20261111000000_workout_read_visibility.sql",
     "20261112000000_general_posts.sql",
     "20261114180000_account_deletion.sql",
-    "20261204000000_competitions.sql",
+    "20261204020230_competitions.sql",
   ]);
   for (const file of files) {
     const sql = await readFile(path.join(directory, file), "utf8");
