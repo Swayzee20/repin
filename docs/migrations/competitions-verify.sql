@@ -1,5 +1,5 @@
 -- READ-ONLY post-apply verification; NOT a migration. Executes no application writes.
--- Run only after Josue applies 0024 + 20261204000000. Review mismatches, never auto-fix them.
+-- Run only after Josue applies 0024 + 20261204020230. Review mismatches, never auto-fix them.
 BEGIN READ ONLY;
 SET LOCAL statement_timeout = '30s';
 

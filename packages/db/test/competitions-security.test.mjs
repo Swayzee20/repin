@@ -546,7 +546,7 @@ test("competitions preflight allows a postgres-like BYPASSRLS owner and rejects 
     await applySupabaseMigrations(client);
 
     const sqlFile = await readFile(
-      path.join(repoRoot, "supabase/migrations/20261204000000_competitions.sql"),
+      path.join(repoRoot, "supabase/migrations/20261204020230_competitions.sql"),
       "utf8",
     );
     assert.match(

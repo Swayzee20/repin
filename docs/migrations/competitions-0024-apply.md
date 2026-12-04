@@ -1,11 +1,8 @@
 # Competitions — apply 0024 + RLS
 
-Josue applies this on the target Supabase database after the PR is approved.
-Do not run it from CI or this PR. Do not apply it from an agent environment.
-Friday will bring each migration to him. Take a backup first.
-
-These migrations are for the owner's review only. Do not use hosted credentials
-from an agent environment.
+Already applied on the target Supabase project (see below). Do not run it
+from CI or this PR. Do not apply it from an agent environment. Do not use
+hosted credentials from an agent environment.
 
 This **adds** `competitions` and `competition_entries`, plus
 `private.is_group_owner` and `private.competition_visible_to`. It does not
@@ -14,13 +11,26 @@ alter any existing table, policy, or data.
 Confirm migrations 0021–0023 (general posts and account deletion) are already
 applied before you start.
 
+## Applied on live Dec 3, 2026
+
+The target Supabase project already has:
+
+- Drizzle `0024_competitions` via the SQL editor, plus an insert into
+  `drizzle.__drizzle_migrations`.
+- The RLS file via Supabase `apply_migration` as version `20261204020230`
+  (name: `competitions`). Live used this file's text without the top-level
+  `begin`/`commit` wrapper.
+
+The Supabase SQL editor can fail on `DO` blocks that contain `declare` /
+`execute`. Prefer `apply_migration` or `psql` for this file.
+
 ## Apply order
 
 1. **Diagnose** (read-only).
 2. **Backup** the target database.
 3. **Drizzle 0024** — `packages/db/drizzle/0024_competitions.sql`.
-4. **RLS** — `supabase/migrations/20261204000000_competitions.sql`
-   in the SQL editor.
+4. **RLS** — `supabase/migrations/20261204020230_competitions.sql`
+   via `apply_migration` or `psql` (not the SQL editor).
 5. **Post-apply verification** — run
    [`competitions-verify.sql`](./competitions-verify.sql)
    (`BEGIN READ ONLY` … `ROLLBACK`) and share the output.
@@ -105,10 +115,11 @@ use B when `db:migrate` hides it.
 
 ## 2. Apply RLS
 
-Paste `supabase/migrations/20261204000000_competitions.sql` in the
-SQL editor. Every `DO` block in this file uses plain `$$` (not named tags
-like `$preflight$` or `$api_grants$`): the Supabase SQL editor's statement
-splitter breaks on those named tags. It:
+Apply `supabase/migrations/20261204020230_competitions.sql` with
+`apply_migration` or `psql`. The Supabase SQL editor can fail on `DO`
+blocks that contain `declare` / `execute`; do not paste this file there.
+Every `DO` block uses plain `$$` (not named tags like `$preflight$` or
+`$api_grants$`). It:
 
 - preflights `auth.uid()`, `anon` / `authenticated`, the 0024 tables and
   columns, crew helpers, the existing privileged API role, and that the
