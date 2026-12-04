@@ -6,6 +6,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { communityContextOpensPushed } from "../../../../lib/community-revamp-layout";
 import { readCommunityPostParam } from "../../../../lib/community-selection";
+import { listViewerRole, ownerDisplayNameFromList } from "../../../../lib/competitions-detail-state";
 import {
   competitionsCommunityParams,
   competitionsDetailHref,
@@ -82,7 +83,11 @@ export default function CompetitionsListRoute() {
               <CompetitionsList
                 list={list}
                 now={now}
-                onNew={() => router.push(competitionsNewHref({ groupId: groupId ?? "" }))}
+                onNew={() => router.push(competitionsNewHref({
+                  groupId: groupId ?? "",
+                  ownerName: ownerDisplayNameFromList(list),
+                  role: list && listViewerRole(list) === "owner" ? "owner" : "member",
+                }))}
                 onOpen={(row) => {
                   if (!groupId) return;
                   router.push(competitionsDetailHref({ competitionId: row.id, groupId }));

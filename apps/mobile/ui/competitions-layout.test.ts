@@ -49,6 +49,21 @@ test("Community competitions row sits 8 pt under entry row D and 12 pt above the
   assert.equal((community.match(/competitionsRow=\{competitionsRow\}/g) ?? []).length, 2);
 });
 
+test("New competition reads crew role from the list payload, not a sample row", () => {
+  const formScreen = source("../app/competitions/new.tsx");
+  assert.match(formScreen, /listViewerRole|viewerRole/);
+  assert.equal(formScreen.includes("sample?.viewer.role"), false);
+  assert.match(formScreen, /roleParam === "owner"/);
+  const list = source("./competitions/list.tsx");
+  assert.match(list, /listViewerRole/);
+  const pane = source("./competitions/competitions-pane.tsx");
+  assert.match(pane, /viewerRole|listViewerRole/);
+  assert.match(source("../lib/competitions-api.ts"), /viewerRole:/);
+  const href = competitionsNewHref({ groupId: "g1", role: "owner", ownerName: "Ada Lovelace" });
+  assert.equal(href.params.role, "owner");
+  assert.equal(href.params.ownerName, "Ada Lovelace");
+});
+
 test("competitions routes, pane model, and modal stay on the approved names", () => {
   assert.equal(isCommunityContextPane("competitions"), true);
   assert.equal(communityContextRoute("competitions"), "/community/competitions");

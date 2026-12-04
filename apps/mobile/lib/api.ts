@@ -2,10 +2,12 @@ const apiUrl = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000").repl
 
 export function apiErrorMessage(
   status: number,
-  body: { error?: unknown } | null | undefined,
+  body: { code?: unknown; error?: unknown; message?: unknown } | null | undefined,
 ) {
-  const message = body?.error;
-  if (typeof message === "string" && message.trim()) return message;
+  const message = typeof body?.message === "string" ? body.message.trim() : "";
+  const error = typeof body?.error === "string" ? body.error.trim() : "";
+  if (message) return message;
+  if (error) return error;
   return `Request failed (${status})`;
 }
 

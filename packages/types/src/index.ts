@@ -972,6 +972,11 @@ export interface CompetitionListResponse {
   cancelled: CompetitionSummary[];
   /** Current crew owner's display name. */
   ownerDisplayName?: string | null;
+  /**
+   * Viewer's crew role for this list. Present even when every section is empty
+   * so New competition does not have to infer owner vs member from a row.
+   */
+  viewerRole?: "owner" | "member";
 }
 
 export interface CompetitionStandingRow {

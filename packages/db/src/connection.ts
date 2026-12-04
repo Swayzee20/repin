@@ -51,3 +51,10 @@ export function getDatabase() {
 export async function checkDatabaseConnection() {
   await getDatabase().execute(sql`select 1`);
 }
+
+export async function resetDatabaseConnectionForTests() {
+  const pool = databaseGlobals.repinPool;
+  databaseGlobals.repinPool = undefined;
+  databaseGlobals.repinDatabase = undefined;
+  if (pool) await pool.end();
+}

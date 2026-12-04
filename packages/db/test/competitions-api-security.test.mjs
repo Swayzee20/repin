@@ -35,7 +35,9 @@ test("competition API authorization, privacy, settlement, limits, flag, and fail
     await applySupabaseMigrations(client);
     await createBypassRole(client);
 
+    process.env.VERCEL = "1";
     const db = await import("../src/index.ts");
+    await db.resetDatabaseConnectionForTests();
     db.resetCompetitionsAvailabilityCacheForTests();
 
     const ada = await db.getOrCreateUser({ id: crypto.randomUUID(), displayName: "Ada" });
@@ -64,6 +66,36 @@ test("competition API authorization, privacy, settlement, limits, flag, and fail
         endsAt,
       };
     };
+
+    const firstCrew = await db.createGroup({ ownerId: ada.id, name: "Empty Crew" });
+    const emptyOwnerList = await db.listCompetitionsForMember({
+      userId: ada.id, groupId: firstCrew.id, now: NOW,
+    });
+    assert.equal(emptyOwnerList.viewerRole, "owner");
+    assert.equal(emptyOwnerList.live.length, 0);
+    assert.equal(emptyOwnerList.requests.length, 0);
+    const ownerCreated = await db.createCompetitionForMember({
+      userId: ada.id,
+      groupId: firstCrew.id,
+      data: payload({ title: "Owner first" }),
+      now: NOW,
+    });
+    assert.equal(ownerCreated.approvalStatus, "approved");
+    assert.equal(ownerCreated.viewer.role, "owner");
+    assert.equal(ownerCreated.viewer.joined, true);
+    await db.joinGroup({ userId: maya.id, groupId: firstCrew.id, inviteCode: firstCrew.inviteCode });
+    const emptyMemberList = await db.listCompetitionsForMember({
+      userId: maya.id, groupId: firstCrew.id, now: NOW,
+    });
+    assert.equal(emptyMemberList.viewerRole, "member");
+    const memberRequest = await db.createCompetitionForMember({
+      userId: maya.id,
+      groupId: firstCrew.id,
+      data: payload({ title: "Member idea", startsAt: "2026-12-24T06:00:00.000Z" }),
+      now: NOW,
+    });
+    assert.equal(memberRequest.approvalStatus, "pending");
+    assert.equal(memberRequest.viewer.role, "creator");
 
     const created = await db.createCompetitionForMember({
       userId: maya.id,
@@ -109,6 +141,7 @@ test("competition API authorization, privacy, settlement, limits, flag, and fail
     assert.equal(listedForOwner.requests.length, 1);
     assert.equal(listedForOwner.live.length, 0);
     assert.equal(listedForOwner.ownerDisplayName, "Ada");
+    assert.equal(listedForOwner.viewerRole, "owner");
     assert.equal(listedForOwner.requests[0].createdByDisplayName, "Maya");
     assert.equal(listedForOwner.requests[0].ownerDisplayName, "Ada");
     const listedForMember = await db.listCompetitionsForMember({
@@ -117,6 +150,7 @@ test("competition API authorization, privacy, settlement, limits, flag, and fail
     assert.equal(listedForMember.requests.length, 0);
     assert.equal(listedForMember.myRequests.length, 0);
     assert.equal(listedForMember.ownerDisplayName, "Ada");
+    assert.equal(listedForMember.viewerRole, "member");
     const listedForMaya = await db.listCompetitionsForMember({
       userId: maya.id, groupId: crew.id, now: NOW,
     });
@@ -636,6 +670,7 @@ test("competition API authorization, privacy, settlement, limits, flag, and fail
     assert.equal("competitionCount" in boardMissing, false);
   } finally {
     delete process.env.COMPETITIONS_ENABLED;
+    delete process.env.VERCEL;
     await client.end();
     if (globalThis.repinPool) {
       await globalThis.repinPool.end();

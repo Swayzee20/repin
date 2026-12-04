@@ -20,6 +20,13 @@ test("non-OK with no usable body uses Request failed and the status code", () =>
 test("a server-provided JSON error message is preserved without the status fallback", () => {
   assert.equal(apiErrorMessage(404, { error: "Crew not found" }), "Crew not found");
   assert.equal(apiErrorMessage(400, { error: "Pick at least one crew." }), "Pick at least one crew.");
+  assert.equal(
+    apiErrorMessage(409, {
+      error: "competition_cap_reached",
+      message: "Your crew has 3 competitions open. You can start another once one ends or is cancelled.",
+    }),
+    "Your crew has 3 competitions open. You can start another once one ends or is cancelled.",
+  );
 });
 
 test("apiRequest throws Request failed with the status when the body has no message", async () => {

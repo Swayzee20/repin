@@ -8,8 +8,7 @@ import {
   editCompetitionPrefill,
   fetchCompetitionFormContext,
 } from "../../lib/competitions-api";
-import { readCommunityPostParam } from "../../lib/community-selection";
-import { ownerDisplayNameFromList } from "../../lib/competitions-detail-state";
+import { listViewerRole, ownerDisplayNameFromList } from "../../lib/competitions-detail-state";
 import {
   competitionFormPayload,
   draftFromCompetition,
@@ -19,6 +18,7 @@ import {
   type CompetitionFormLimits,
   type CompetitionFormRole,
 } from "../../lib/competitions-form-state";
+import { readCommunityPostParam } from "../../lib/community-selection";
 import { isLayoutPreview } from "../../lib/layout-preview";
 import { CompetitionForm } from "../../ui/competitions/form";
 import { CompetitionsToast } from "../../ui/competitions/toast";
@@ -30,11 +30,13 @@ export default function NewCompetitionScreen() {
     editId?: string | string[];
     groupId?: string | string[];
     ownerName?: string | string[];
+    role?: string | string[];
   }>();
   const { selectedGroupId } = useMainTabs();
   const groupId = readCommunityPostParam(params.groupId) ?? selectedGroupId;
   const editId = readCommunityPostParam(params.editId);
   const ownerNameParam = readCommunityPostParam(params.ownerName);
+  const roleParam = readCommunityPostParam(params.role);
   const [ownerFirstName, setOwnerFirstName] = useState(() => competitionOwnerFirstName(ownerNameParam));
   const timeZone = deviceTimeZone();
   const now = new Date();
@@ -45,7 +47,7 @@ export default function NewCompetitionScreen() {
     openCount: 0,
     pendingCount: 0,
   });
-  const [role, setRole] = useState<CompetitionFormRole>("member");
+  const [role, setRole] = useState<CompetitionFormRole>(roleParam === "owner" ? "owner" : "member");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -60,11 +62,7 @@ export default function NewCompetitionScreen() {
           openCount: context.openCount,
           pendingCount: context.pendingCount,
         });
-        const sample = context.list.live[0]
-          ?? context.list.starting[0]
-          ?? context.list.requests[0]
-          ?? context.list.myRequests[0];
-        setRole(sample?.viewer.role === "owner" ? "owner" : "member");
+        setRole(context.viewerRole === "owner" || listViewerRole(context.list) === "owner" ? "owner" : "member");
         let ownerDisplayName = context.ownerDisplayName
           ?? ownerDisplayNameFromList(context.list)
           ?? ownerNameParam;

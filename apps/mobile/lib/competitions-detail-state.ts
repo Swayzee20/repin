@@ -198,13 +198,14 @@ export function listIsEmpty(list: CompetitionListResponse) {
 }
 
 export function listViewerRole(list: CompetitionListResponse): CompetitionViewerStatus["role"] {
+  if (list.viewerRole === "owner" || list.viewerRole === "member") return list.viewerRole;
   const sample = list.requests[0]
     ?? list.myRequests[0]
     ?? list.live[0]
     ?? list.starting[0]
     ?? list.ended[0]
     ?? list.cancelled[0];
-  return sample?.viewer.role ?? "member";
+  return sample?.viewer.role === "owner" ? "owner" : "member";
 }
 
 export type CompetitionDetailKind =
@@ -449,6 +450,7 @@ export function mergeListResponses(
     ownerDisplayName: open.ownerDisplayName ?? ended.ownerDisplayName ?? null,
     requests: open.requests,
     starting: open.starting,
+    viewerRole: open.viewerRole ?? ended.viewerRole,
   };
 }
 

@@ -63,12 +63,13 @@ export async function POST(request: Request, context: RouteContext) {
       const startIssue = parsed.error.issues.find((issue) => issue.path[0] === "startsAt");
       if (startIssue?.message) {
         return NextResponse.json(
-          { error: "start_in_past", message: startIssue.message },
+          { error: startIssue.message, code: "start_in_past", message: startIssue.message },
           { status: 400, headers: { "Cache-Control": "no-store" } },
         );
       }
+      const invalid = parsed.error.issues[0]?.message ?? "Check the competition details";
       return NextResponse.json(
-        { error: "invalid_request", message: parsed.error.issues[0]?.message ?? "Check the competition details" },
+        { error: invalid, code: "invalid_request", message: invalid },
         { status: 400, headers: { "Cache-Control": "no-store" } },
       );
     }

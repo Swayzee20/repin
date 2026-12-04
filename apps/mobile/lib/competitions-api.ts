@@ -6,6 +6,7 @@ import type {
 import { type CreateCompetitionInput } from "@repin/validation";
 
 import { apiErrorMessage } from "./api";
+import { listViewerRole } from "./competitions-detail-state";
 import { markWorkoutDataStale } from "./data-freshness";
 import { supabase } from "./supabase";
 
@@ -146,6 +147,7 @@ export async function fetchCompetitionFormContext(input: {
     ownerDisplayName,
     pendingCount: competitionPendingMineCount(list),
     requestCount: competitionRequestCount(list),
+    viewerRole: listViewerRole(list) === "owner" ? "owner" as const : "member" as const,
   };
 }
 

@@ -72,3 +72,12 @@ test("list and detail fill createdByDisplayName and optional ownerDisplayName", 
   assert.match(competitionTypes, /ownerDisplayName\?: string \| null/);
   assert.equal(competitionTypes.includes("creatorDisplayName"), false);
 });
+
+test("list payload includes crew viewerRole even when every section is empty", () => {
+  assert.match(dbCompetitions, /viewerRole: crewViewerRole\(membership, input.userId\)/);
+  assert.match(competitionTypes, /viewerRole\?: "owner" \| "member"/);
+  assert.match(helper, /error: error\.message/);
+  assert.match(helper, /code: error\.code/);
+  assert.match(dbCompetitions, /async function blockedIdsForViewer\(database: Queryable/);
+  assert.equal(dbCompetitions.includes("listBlockedUsersForMember("), false);
+});

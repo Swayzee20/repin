@@ -37,6 +37,7 @@ import {
   isNotNull,
   isNull,
   lte,
+  or,
   sql,
 } from "drizzle-orm";
 
@@ -53,7 +54,6 @@ import {
 } from "./competition-credit";
 import { getDatabase, type Database, type DatabaseTransaction } from "./connection";
 import type { GoalSessionSnapshot } from "./goal-credit";
-import { listBlockedUsersForMember } from "./moderation";
 import { activeMembership, openGroup, viewerActiveMembership } from "./membership";
 import * as schema from "./schema";
 import { communityPostVisibleToSql, competitionVisibleToSql } from "./visibility";
@@ -162,6 +162,13 @@ async function requireOpenCrewMember(
 
 function isCurrentOwner(membership: { ownerId: string; role: string }, userId: string) {
   return membership.role === "owner" || membership.ownerId === userId;
+}
+
+function crewViewerRole(
+  membership: { ownerId: string; role: string },
+  userId: string,
+): "owner" | "member" {
+  return isCurrentOwner(membership, userId) ? "owner" : "member";
 }
 
 function asApproval(value: string): CompetitionApprovalStatus {
@@ -552,18 +559,23 @@ async function touchCrewCompetitions(groupId: string, now: Date) {
   });
 }
 
-async function blockedIdsForViewer(viewerId: string) {
-  const [forward, reverse] = await Promise.all([
-    listBlockedUsersForMember(viewerId),
-    getDatabase()
-      .select({ userId: schema.userBlocks.blockerId })
-      .from(schema.userBlocks)
-      .where(eq(schema.userBlocks.blockedId, viewerId)),
-  ]);
-  return new Set([
-    ...forward.map((row) => row.userId),
-    ...reverse.map((row) => row.userId),
-  ]);
+async function blockedIdsForViewer(database: Queryable, viewerId: string) {
+  const rows = await database
+    .select({
+      blockedId: schema.userBlocks.blockedId,
+      blockerId: schema.userBlocks.blockerId,
+    })
+    .from(schema.userBlocks)
+    .where(or(
+      eq(schema.userBlocks.blockerId, viewerId),
+      eq(schema.userBlocks.blockedId, viewerId),
+    ));
+  const ids = new Set<string>();
+  for (const row of rows) {
+    if (row.blockerId !== viewerId) ids.add(row.blockerId);
+    if (row.blockedId !== viewerId) ids.add(row.blockedId);
+  }
+  return ids;
 }
 
 async function userNames(database: Queryable, userIds: string[]) {
@@ -767,7 +779,7 @@ async function frozenOrLiveStandings(input: {
   if (!input.includeStandings) {
     return { standings: null, winners: [], removedFooter: null, viewerRank: undefined };
   }
-  const blocked = await blockedIdsForViewer(input.viewerId);
+  const blocked = await blockedIdsForViewer(input.database, input.viewerId);
   const useFrozen = input.state === "ended" || input.state === "cancelled";
   let ranked: Array<{ userId: string; value: number; rank: number | null; tied: boolean }>;
   if (useFrozen) {
@@ -832,14 +844,12 @@ async function assembleDetail(input: {
 }): Promise<CompetitionDetail> {
   const state = derivedState(input.row, input.now);
   const entries = await loadEntries(input.database, input.row.id);
-  const [membersTotal, names] = await Promise.all([
-    countActiveMembers(input.database, input.row.groupId),
-    userNames(
-      input.database,
-      [input.row.createdBy, input.membership.ownerId, ...entries.map((entry) => entry.userId)]
-        .filter((id): id is string => Boolean(id)),
-    ),
-  ]);
+  const membersTotal = await countActiveMembers(input.database, input.row.groupId);
+  const names = await userNames(
+    input.database,
+    [input.row.createdBy, input.membership.ownerId, ...entries.map((entry) => entry.userId)]
+      .filter((id): id is string => Boolean(id)),
+  );
   const entry = entries.find((item) => item.userId === input.userId);
   const role = viewerRole(input.row, input.membership, input.userId);
   const viewer = viewerAbilities({
@@ -1037,6 +1047,7 @@ export async function listCompetitionsForMember(input: {
     ended: [],
     cancelled: [],
     ownerDisplayName,
+    viewerRole: crewViewerRole(membership, input.userId),
   };
   for (const row of visible) {
     const state = derivedState(row, now);

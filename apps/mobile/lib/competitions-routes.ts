@@ -34,6 +34,7 @@ export function competitionsNewHref(input: {
   editId?: string | null;
   groupId: string;
   ownerName?: string | null;
+  role?: "owner" | "member" | null;
 }) {
   return {
     pathname: competitionsNewPath,
@@ -41,6 +42,7 @@ export function competitionsNewHref(input: {
       groupId: input.groupId,
       ...(input.editId ? { editId: input.editId } : {}),
       ...(input.ownerName ? { ownerName: input.ownerName } : {}),
+      ...(input.role ? { role: input.role } : {}),
     },
   } as const;
 }
