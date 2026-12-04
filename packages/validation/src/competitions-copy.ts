@@ -1,6 +1,6 @@
 import { firstNameForToast } from "./crew";
 
-/** Generic {owner} fill when the API has not sent ownerDisplayName yet. */
+/** Generic {owner} fill when the API has not sent a display name. */
 export const COMPETITION_OWNER_FALLBACK = "the owner";
 
 export function interpolateCompetitionCopy(

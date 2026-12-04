@@ -691,6 +691,7 @@ function toSummary(input: {
   membersTotal: number;
   viewer: CompetitionViewerStatus;
   createdByDisplayName: string | null;
+  ownerDisplayName: string | null;
 }): CompetitionSummary {
   return {
     id: input.row.id,
@@ -710,6 +711,7 @@ function toSummary(input: {
     createdByUserId: input.row.createdBy,
     createdByDisplayName: input.createdByDisplayName,
     viewer: input.viewer,
+    ownerDisplayName: input.ownerDisplayName,
   };
 }
 
@@ -834,7 +836,7 @@ async function assembleDetail(input: {
     countActiveMembers(input.database, input.row.groupId),
     userNames(
       input.database,
-      [input.row.createdBy, ...entries.map((entry) => entry.userId)]
+      [input.row.createdBy, input.membership.ownerId, ...entries.map((entry) => entry.userId)]
         .filter((id): id is string => Boolean(id)),
     ),
   ]);
@@ -878,6 +880,7 @@ async function assembleDetail(input: {
       createdByDisplayName: input.row.createdBy
         ? names.get(input.row.createdBy) ?? null
         : null,
+      ownerDisplayName: names.get(input.membership.ownerId) ?? null,
     }),
     headerStatus: headerStatusFor(input.row, state, role, input.now),
     standings: ranked.standings,
@@ -1024,7 +1027,8 @@ export async function listCompetitionsForMember(input: {
     entriesByCompetition.set(entry.competitionId, list);
   }
   const creatorIds = visible.map((row) => row.createdBy).filter((id): id is string => Boolean(id));
-  const names = await userNames(getDatabase(), creatorIds);
+  const names = await userNames(getDatabase(), [...new Set([...creatorIds, membership.ownerId])]);
+  const ownerDisplayName = names.get(membership.ownerId) ?? null;
   const empty: CompetitionListResponse = {
     requests: [],
     myRequests: [],
@@ -1032,6 +1036,7 @@ export async function listCompetitionsForMember(input: {
     starting: [],
     ended: [],
     cancelled: [],
+    ownerDisplayName,
   };
   for (const row of visible) {
     const state = derivedState(row, now);
@@ -1062,6 +1067,7 @@ export async function listCompetitionsForMember(input: {
       membersTotal,
       viewer,
       createdByDisplayName: row.createdBy ? names.get(row.createdBy) ?? null : null,
+      ownerDisplayName,
     });
     const approval = asApproval(row.approvalStatus);
     if (approval === "pending" && owner) empty.requests.push(summary);

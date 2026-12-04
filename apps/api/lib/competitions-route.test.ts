@@ -17,6 +17,7 @@ const detailRoute = readFileSync(new URL("../app/api/groups/[id]/competitions/[c
 const helper = readFileSync(new URL("./competitions-route.ts", import.meta.url), "utf8");
 const home = readFileSync(new URL("../app/api/home/route.ts", import.meta.url), "utf8");
 const dbCompetitions = readFileSync(fileURLToPath(new URL("../../../packages/db/src/competitions.ts", import.meta.url)), "utf8");
+const competitionTypes = readFileSync(fileURLToPath(new URL("../../../packages/types/src/index.ts", import.meta.url)), "utf8");
 
 function collectRoutes(dir: string, files: string[] = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -59,4 +60,15 @@ test("Home and board fields are additive and omitted when competitions are unava
   assert.match(dbCompetitions, /competitionRequestCount/);
   assert.match(dbCompetitions, /getBoardCompetitionFields/);
   assert.equal(dbCompetitions.includes("bypassrls"), false);
+});
+
+test("list and detail fill createdByDisplayName and optional ownerDisplayName", () => {
+  assert.match(dbCompetitions, /createdByDisplayName: input.createdByDisplayName/);
+  assert.match(dbCompetitions, /ownerDisplayName: input.ownerDisplayName/);
+  assert.match(dbCompetitions, /ownerDisplayName: names.get\(input.membership.ownerId\)/);
+  assert.match(dbCompetitions, /const ownerDisplayName = names.get\(membership.ownerId\)/);
+  assert.equal(dbCompetitions.includes("creatorDisplayName"), false);
+  assert.match(competitionTypes, /createdByDisplayName\?: string \| null/);
+  assert.match(competitionTypes, /ownerDisplayName\?: string \| null/);
+  assert.equal(competitionTypes.includes("creatorDisplayName"), false);
 });

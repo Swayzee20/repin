@@ -66,7 +66,16 @@ test("list subtitles cover live, starting, requests, removed, and cancelled", ()
   assert.match(listRowSubtitle(starting, now, "starting"), /Starts Dec 1 · 4 of 6 members in/);
   const request = list.requests[0];
   assert.ok(request);
+  assert.equal(request.createdByDisplayName, "Maya L.");
   assert.equal(listRowSubtitle(request, now, "requests"), "From Maya · starts Dec 1");
+  assert.equal(
+    listRowSubtitle({ ...request, createdByDisplayName: null }, now, "requests"),
+    "From Member · starts Dec 1",
+  );
+  assert.equal(
+    listRowSubtitle({ ...request, createdByDisplayName: "   " }, now, "requests"),
+    "From Member · starts Dec 1",
+  );
   const member = competitionsMemberListFixture();
   assert.equal(listRowSubtitle(member.live[0]!, now, "live"), "Your entry was removed");
   assert.match(listRowSubtitle(member.cancelled[0]!, now, "cancelled"), /Cancelled ·/);
@@ -77,6 +86,14 @@ test("owner first name comes from the list payload, not a hardcoded person", () 
   assert.equal(ownerFirstNameFromList(competitionsListFixture()), "Josue");
   assert.equal(ownerFirstNameFromList(competitionsEmptyListFixture()), "the owner");
   assert.equal(ownerFirstNameFromList(null), "the owner");
+  assert.equal(
+    ownerFirstNameFromList({ ...competitionsEmptyListFixture(), ownerDisplayName: "  Ada Lovelace  " }),
+    "Ada",
+  );
+  assert.equal(
+    ownerFirstNameFromList({ ...competitionsEmptyListFixture(), ownerDisplayName: "" }),
+    "the owner",
+  );
 });
 
 test("owner lists Requests then Live; members list Your requests", () => {
