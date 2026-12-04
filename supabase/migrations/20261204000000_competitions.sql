@@ -119,11 +119,14 @@ begin
       select 1 from pg_catalog.pg_class as c
       join pg_catalog.pg_roles as owner on owner.oid = c.relowner
       where c.oid = to_regclass('public.' || app_table)
-        and owner.rolbypassrls
-        and not owner.rolsuper
+        and (
+          owner.rolname in ('anon', 'authenticated')
+          or pg_catalog.pg_has_role('anon', owner.oid, 'MEMBER')
+          or pg_catalog.pg_has_role('authenticated', owner.oid, 'MEMBER')
+        )
     ) then
       raise exception
-        'Table owner of % has BYPASSRLS; do not grant BYPASSRLS', app_table;
+        'Table owner of % must not be a client role or assumable by anon/authenticated', app_table;
     end if;
   end loop;
 end $preflight$;

@@ -18,6 +18,23 @@ LEFT JOIN pg_catalog.pg_namespace n ON n.nspname = 'public'
 LEFT JOIN pg_catalog.pg_class c ON c.relnamespace = n.oid AND c.relname = e.table_name
 ORDER BY e.table_name;
 
+-- A postgres-like owner with BYPASSRLS is OK (hosted postgres).
+-- A client-assumable owner is not. owner_client_assumable must be false.
+SELECT c.relname AS table_name,
+       owner.rolname AS owner_role,
+       owner.rolsuper,
+       owner.rolbypassrls,
+       owner.rolname IN ('anon', 'authenticated')
+         OR pg_catalog.pg_has_role('anon', owner.oid, 'MEMBER')
+         OR pg_catalog.pg_has_role('authenticated', owner.oid, 'MEMBER')
+         AS owner_client_assumable
+FROM pg_catalog.pg_class AS c
+JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+JOIN pg_catalog.pg_roles AS owner ON owner.oid = c.relowner
+WHERE n.nspname = 'public'
+  AND c.relname IN ('competitions', 'competition_entries')
+ORDER BY c.relname;
+
 SELECT tablename, policyname, cmd, roles, qual, with_check
 FROM pg_policies
 WHERE schemaname = 'public'
