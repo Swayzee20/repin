@@ -275,6 +275,7 @@ test("workout form modals stay headerless with the top-left X", () => {
     "groups/[id]/workouts/[sessionId]/edit",
     "goals/new",
     "goals/[id]/edit",
+    "competitions/new",
   ]) {
     assert.equal(layout.includes(`name="${name}"`), true);
     assert.equal(layout.includes("{ ...formModalOptions, presentation }"), true);
@@ -286,6 +287,7 @@ test("workout form modals stay headerless with the top-left X", () => {
     "../app/groups/[id]/workouts/[sessionId]/edit.tsx",
     "../app/goals/new.tsx",
     "../app/goals/[id]/edit.tsx",
+    "../app/competitions/new.tsx",
   ]) {
     const modal = sourceOf(path);
     assert.equal(modal.includes("pushed-header"), false);

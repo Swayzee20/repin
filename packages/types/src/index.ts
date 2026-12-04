@@ -959,6 +959,10 @@ export interface CompetitionSummary {
   createdByUserId?: string | null;
   createdByDisplayName?: string | null;
   viewer: CompetitionViewerStatus;
+  /** Current crew owner's display name. Optional until the API sends it. */
+  ownerDisplayName?: string | null;
+  /** Request creator's display name. Optional until the API sends it. */
+  creatorDisplayName?: string | null;
 }
 
 export interface CompetitionListResponse {
@@ -968,6 +972,8 @@ export interface CompetitionListResponse {
   starting: CompetitionSummary[];
   ended: CompetitionSummary[];
   cancelled: CompetitionSummary[];
+  /** Current crew owner's display name. Optional until the API sends it. */
+  ownerDisplayName?: string | null;
 }
 
 export interface CompetitionStandingRow {

@@ -271,6 +271,44 @@ export {
 } from "./competitions";
 
 export {
+  COMPETITION_OWNER_FALLBACK,
+  competitionCreatorFirstName,
+  competitionOwnerFirstName,
+  competitionsCopy,
+  competitionsCopyFamilyIds,
+  competitionsCopyStrings,
+  competitionsRequestChipLabel,
+  competitionsRowAccessibility,
+  competitionsRowTitle,
+  dailyMinimumLabel,
+  emptyCompetitionsAction,
+  emptyCompetitionsBody,
+  interpolateCompetitionCopy,
+  memberSubmitLabel,
+  pendingLimitNotice,
+  requestSentToast,
+  staleCompetitionsCopy,
+  weekLimitNotice,
+} from "./competitions-copy";
+
+export {
+  cancelConfirmBody,
+  competitionsDetailCopy,
+  competitionsDetailCopyFamilyIds,
+  declineConfirmBody,
+  formatWinnerNames,
+  joinHelperCopy,
+  leaveConfirmBody,
+  leaveToast,
+  membersInCopy,
+  removeConfirmBody,
+  standingAccessibility,
+  waitingNotice,
+  winnerCardAccessibility,
+  winnerValueLine,
+} from "./competitions-copy-detail";
+
+export {
   createGoalSchema,
   goalChipAccessibility,
   goalCopy,

@@ -13,6 +13,9 @@ import {
   activityItemLine,
   communityHighlightRows,
   communityRevampCopy,
+  competitionsRequestChipLabel,
+  competitionsRowAccessibility,
+  competitionsRowTitle,
   ENTRY_ROW_DIVIDER_INSET,
   ENTRY_ROW_HALF_INSET,
   ENTRY_ROW_HEIGHT,
@@ -34,6 +37,7 @@ import { Button, Card, LoadingState, StateCard } from "./components";
 import { pressableFocused, webFocusRing } from "./focus-ring";
 import { StaleBanner } from "./home";
 import { Chevron } from "./icons";
+import { ownPostYouTagTextStyle, selectedCardInsetWidth, tonalFeedChipStyle } from "./community-feed-layout";
 import { OwnPostYouTag } from "./own-post-you-tag";
 import { SegmentedControl } from "./primitives";
 import { SectionLabel } from "./section-label";
@@ -125,6 +129,8 @@ export const crewHeaderStripTwoLineHeight = crewHeaderStripPadding * 2
 export const communityEntryRowHeight = ENTRY_ROW_HEIGHT;
 export const communityEntryRowGap = spacing.sm;
 export const communityBoardLabelGap = spacing.md;
+export const communityCompetitionsRowHeight = size.primary;
+export const communityCompetitionsRowGap = spacing.sm;
 
 export function CrewEntryRows({
   activityCount,
@@ -216,6 +222,7 @@ function EntryHalf({
 
 export function CommunityBoardHeader({
   compact,
+  competitionsRow,
   entryRow,
   memberCount,
   newPostGap,
@@ -228,6 +235,7 @@ export function CommunityBoardHeader({
   staleAt,
 }: {
   compact: boolean;
+  competitionsRow?: ReactNode;
   entryRow: ReactNode;
   memberCount: number;
   newPostGap: number;
@@ -252,6 +260,7 @@ export function CommunityBoardHeader({
         selectedGroup={selectedGroup}
       />
       {entryRow}
+      {competitionsRow}
       <CommunityBoardLabel />
       <CommunityNewPostButton gap={newPostGap} onPress={onNewPost} />
     </View>
@@ -568,6 +577,50 @@ function ActivityRow({
   );
 }
 
+export function CommunityCompetitionsRow({
+  count,
+  onPress,
+  requestCount,
+  selected = false,
+}: {
+  count: number;
+  onPress: () => void;
+  requestCount?: number;
+  selected?: boolean;
+}) {
+  const showChip = (requestCount ?? 0) >= 1;
+  return (
+    <Card selected={selected} style={styles.competitionsCard}>
+      <Pressable
+        accessibilityLabel={competitionsRowAccessibility(count, showChip ? requestCount : undefined)}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        onPress={onPress}
+        style={(state) => [
+          styles.competitionsRow,
+          (state.pressed || selected) && styles.competitionsPressed,
+          webFocusRing(pressableFocused(state)),
+        ]}
+      >
+        <Text numberOfLines={1} style={[styles.competitionsTitle, selected && styles.competitionsSelectedType]}>
+          {competitionsRowTitle(count)}
+        </Text>
+        {showChip ? (
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            pointerEvents="none"
+            style={styles.competitionsChip}
+          >
+            <Text style={ownPostYouTagTextStyle()}>{competitionsRequestChipLabel(requestCount ?? 0)}</Text>
+          </View>
+        ) : null}
+        <Chevron />
+      </Pressable>
+    </Card>
+  );
+}
+
 export function CommunityBoardLabel() {
   return <SectionLabel style={styles.boardLabel}>{communityRevampCopy.board}</SectionLabel>;
 }
@@ -581,6 +634,7 @@ export function CommunityLoadingSkeleton({
 }) {
   const headerHeight = compact ? crewHeaderStripCompactHeight : crewHeaderStripTwoLineHeight;
   const showPinned = cache?.pinnedPostShown === true;
+  const showCompetitions = cache?.competitionsShown === true;
   return (
     <View>
       <CommunityScreenTitle />
@@ -604,6 +658,13 @@ export function CommunityLoadingSkeleton({
           </View>
         </View>
       </Card>
+      {showCompetitions ? (
+        <Card style={styles.competitionsCard}>
+          <View style={styles.competitionsRow}>
+            <View style={styles.skelCompetitions} />
+          </View>
+        </Card>
+      ) : null}
       <CommunityBoardLabel />
       <View style={styles.skelNewPost} />
       {showPinned ? (
@@ -741,6 +802,40 @@ const styles = StyleSheet.create({
     lineHeight: type.calendarWeekday.lineHeight,
   },
   entrySelectedType: { color: colors.brandPressed },
+  competitionsCard: {
+    marginTop: communityCompetitionsRowGap,
+    overflow: "hidden",
+    padding: 0,
+  },
+  competitionsRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.sm,
+    height: communityCompetitionsRowHeight,
+    paddingHorizontal: spacing.md,
+  },
+  competitionsPressed: {
+    backgroundColor: colors.brandTint,
+    boxShadow: `inset 0 0 0 ${selectedCardInsetWidth}px ${colors.brand}`,
+  },
+  competitionsTitle: {
+    color: colors.ink,
+    flex: 1,
+    fontFamily: fonts.bold,
+    fontSize: type.bodySmall.fontSize,
+    lineHeight: type.bodySmall.lineHeight,
+  },
+  competitionsSelectedType: { color: colors.brandPressed },
+  competitionsChip: {
+    ...tonalFeedChipStyle(),
+    marginRight: spacing.sm,
+  },
+  skelCompetitions: {
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radii.sm,
+    height: type.body.fontSize,
+    width: "45%",
+  },
   newPost: { alignSelf: "stretch", width: "100%" },
   switcherList: { gap: spacing.xs },
   switcherRow: {
