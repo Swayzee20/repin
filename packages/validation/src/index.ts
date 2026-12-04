@@ -271,6 +271,9 @@ export {
 } from "./competitions";
 
 export {
+  COMPETITION_OWNER_FALLBACK,
+  competitionCreatorFirstName,
+  competitionOwnerFirstName,
   competitionsCopy,
   competitionsCopyFamilyIds,
   competitionsCopyStrings,

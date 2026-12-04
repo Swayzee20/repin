@@ -4,13 +4,18 @@ import { test } from "node:test";
 /* eslint-disable @typescript-eslint/no-floating-promises */
 
 import {
+  COMPETITION_OWNER_FALLBACK,
+  competitionCreatorFirstName,
   competitionErrorMessages,
+  competitionOwnerFirstName,
   competitionsCopy,
   competitionsCopyFamilyIds,
   competitionsCopyStrings,
   competitionsRequestChipLabel,
   competitionsRowAccessibility,
   competitionsRowTitle,
+  emptyCompetitionsBody,
+  requestSentToast,
 } from "@repin/validation";
 
 function assertNoGroup(label: string, value: unknown) {
@@ -42,4 +47,17 @@ test("COM/LST/FRM/ST copy ids are present and never say group", () => {
   assert.match(competitionsRowAccessibility(2, 1), /1 request/);
   assert.equal(competitionsCopy["TST-06"], "Competition created");
   assert.equal(competitionsCopy["TST-07"], "Request sent to {owner}");
+});
+
+test("owner copy uses the payload first name or a generic fallback", () => {
+  assert.equal(COMPETITION_OWNER_FALLBACK, "the owner");
+  assert.equal(competitionOwnerFirstName("Josue Flores"), "Josue");
+  assert.equal(competitionOwnerFirstName("  Maya L. "), "Maya");
+  assert.equal(competitionOwnerFirstName(null), "the owner");
+  assert.equal(competitionOwnerFirstName(undefined), "the owner");
+  assert.equal(competitionOwnerFirstName(""), "the owner");
+  assert.equal(competitionCreatorFirstName("Maya L."), "Maya");
+  assert.equal(competitionCreatorFirstName(null), "Member");
+  assert.equal(requestSentToast("the owner"), "Request sent to the owner");
+  assert.match(emptyCompetitionsBody("member", "the owner"), /the owner/);
 });

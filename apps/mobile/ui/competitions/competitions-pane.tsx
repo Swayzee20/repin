@@ -1,4 +1,6 @@
 import {
+  competitionCreatorFirstName,
+  competitionOwnerFirstName,
   competitionsCopy,
   competitionsDetailCopy,
   firstNameForToast,
@@ -18,6 +20,7 @@ import {
   removeCompetitionEntry,
   withdrawCompetition,
 } from "../../lib/competitions-detail-api";
+import { ownerDisplayNameFromList } from "../../lib/competitions-detail-state";
 import { competitionsNewHref } from "../../lib/competitions-routes";
 import { useCompetitionDetail, useCompetitionsList } from "../../lib/use-competitions";
 import { Dialog } from "../dialog";
@@ -114,7 +117,9 @@ export function CompetitionsCommunityHost({
   const [toast, setToast] = useState<string | null>(null);
   const [removeUser, setRemoveUser] = useState<{ id: string; name: string } | null>(null);
   const now = new Date();
-  const ownerFirstName = "Josue";
+  const ownerFirstName = competitionOwnerFirstName(
+    detail?.ownerDisplayName ?? ownerDisplayNameFromList(list),
+  );
   const crewName = "your crew";
   const viewerTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -184,7 +189,7 @@ export function CompetitionsCommunityHost({
             }}
             onCancelCompetition={() => setConfirm({ kind: "cancel", title: detail?.title ?? "" })}
             onConfirm={() => void runConfirm()}
-            onDecline={() => setConfirm({ kind: "decline", name: firstNameForToast("Member") })}
+            onDecline={() => setConfirm({ kind: "decline", name: competitionCreatorFirstName(detail?.creatorDisplayName) })}
             onDismissConfirm={() => setConfirm(null)}
             onEdit={() => {
               if (!competitionId) return;
@@ -225,7 +230,6 @@ export function CompetitionsCommunityHost({
               router.setParams({ competitionId: row.id, pane: "competitions", post: "" });
             }}
             onRetry={() => void load()}
-            ownerFirstName={ownerFirstName}
             selectedId={competitionId}
             staleAt={staleAt}
             state={state}

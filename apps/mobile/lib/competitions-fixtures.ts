@@ -28,8 +28,8 @@ function viewer(overrides: Partial<CompetitionViewerStatus> = {}): CompetitionVi
 }
 
 export function competitionSummaryFixture(
-  overrides: Partial<CompetitionSummary> & { creatorDisplayName?: string } = {},
-): CompetitionSummary & { creatorDisplayName?: string } {
+  overrides: Partial<CompetitionSummary> = {},
+): CompetitionSummary {
   return {
     id: "comp-miles-nov",
     title: "Most miles · Nov",
@@ -46,6 +46,7 @@ export function competitionSummaryFixture(
     membersIn: 5,
     membersTotal: 6,
     viewer: viewer({ rank: 3 }),
+    ownerDisplayName: "Josue Flores",
     ...overrides,
   };
 }
@@ -100,6 +101,7 @@ export function competitionsListFixture(): CompetitionListResponse {
   const owner = viewer({ role: "owner", joined: true, rank: 3, canCancel: true, canRemove: true });
   const member = viewer({ role: "member", joined: false, canJoin: true, canLeave: false });
   return {
+    ownerDisplayName: "Josue Flores",
     requests: [
       competitionSummaryFixture({
         id: "comp-request-dec",

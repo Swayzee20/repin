@@ -9,6 +9,8 @@ import type {
 import type { CompetitionCountdown } from "@repin/validation";
 import {
   competitionCountdown,
+  competitionCreatorFirstName,
+  competitionOwnerFirstName,
   competitionRuleLine,
   competitionsCopy,
   competitionsDetailCopy,
@@ -86,7 +88,7 @@ function liveCountdown(
 }
 
 export function listRowSubtitle(
-  row: CompetitionSummary & { creatorDisplayName?: string },
+  row: CompetitionSummary,
   now: Date,
   section: CompetitionListSectionKey,
 ) {
@@ -97,7 +99,7 @@ export function listRowSubtitle(
   }
   if (row.viewer.removed) return competitionsDetailCopy["ADD-20"];
   if (section === "requests") {
-    const name = firstNameForToast(row.creatorDisplayName ?? "Member");
+    const name = competitionCreatorFirstName(row.creatorDisplayName);
     return interpolateCompetitionCopy(competitionsCopy["LST-08"], {
       name,
       date: formatCompetitionDay(new Date(row.startsAt), row.timeZone),
@@ -408,6 +410,25 @@ export function approveDisabledAtCap(detail: CompetitionDetail) {
   return detail.viewer.canApprove && detail.limits.openCount >= detail.limits.cap;
 }
 
+export function ownerDisplayNameFromList(list: CompetitionListResponse | null | undefined) {
+  if (!list) return null;
+  const rows = [
+    ...list.live,
+    ...list.starting,
+    ...list.requests,
+    ...list.myRequests,
+    ...list.ended,
+    ...list.cancelled,
+  ];
+  const fromRow = rows.find((row) => row.ownerDisplayName?.trim())?.ownerDisplayName;
+  const raw = list.ownerDisplayName?.trim() || fromRow?.trim();
+  return raw || null;
+}
+
+export function ownerFirstNameFromList(list: CompetitionListResponse | null | undefined) {
+  return competitionOwnerFirstName(ownerDisplayNameFromList(list));
+}
+
 export function mergeListResponses(
   open: CompetitionListResponse,
   ended: CompetitionListResponse,
@@ -417,6 +438,7 @@ export function mergeListResponses(
     ended: ended.ended,
     live: open.live,
     myRequests: open.myRequests,
+    ownerDisplayName: open.ownerDisplayName ?? ended.ownerDisplayName ?? null,
     requests: open.requests,
     starting: open.starting,
   };

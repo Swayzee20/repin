@@ -1,7 +1,7 @@
 import type { CompetitionDetail } from "@repin/types";
 import {
+  competitionCreatorFirstName,
   competitionsDetailCopy,
-  firstNameForToast,
   interpolateCompetitionCopy,
 } from "@repin/validation";
 import { StyleSheet, Text, View } from "react-native";
@@ -51,7 +51,7 @@ export function ReviewCard({
     ? interpolateCompetitionCopy(
       startPassed ? competitionsDetailCopy["REV-15"].expired : competitionsDetailCopy["REV-15"].upcoming,
       {
-        name: firstNameForToast("Member"),
+        name: competitionCreatorFirstName(detail.creatorDisplayName),
         date: formatCompetitionDay(new Date(detail.startsAt), detail.timeZone),
       },
     )

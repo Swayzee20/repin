@@ -77,3 +77,44 @@ test("competitions routes, pane model, and modal stay on the approved names", ()
   assert.equal(home.includes("CompetitionsList"), false);
   assert.equal(home.includes("competitions-api"), false);
 });
+
+test("production competition screens never hardcode a person's name", () => {
+  const files = [
+    "../app/competitions/new.tsx",
+    "../app/(tabs)/community/competitions/index.tsx",
+    "../app/(tabs)/community/competitions/[competitionId].tsx",
+    "./competitions/competitions-pane.tsx",
+    "./competitions/list.tsx",
+    "./competitions/form.tsx",
+    "./competitions/detail.tsx",
+    "./competitions/review.tsx",
+    "./competitions/standings.tsx",
+    "./competitions/winner-card.tsx",
+    "./competitions/confirms.tsx",
+    "../lib/competitions-api.ts",
+    "../lib/competitions-detail-api.ts",
+    "../lib/competitions-routes.ts",
+    "../lib/use-competitions.ts",
+    "../lib/competitions-form-state.ts",
+    "../lib/competitions-detail-state.ts",
+  ];
+  for (const path of files) {
+    const code = source(path);
+    assert.equal(code.includes('"Josue"'), false, path);
+    assert.equal(code.includes("'Josue'"), false, path);
+  }
+  const payloadWired = [
+    "../app/competitions/new.tsx",
+    "../app/(tabs)/community/competitions/[competitionId].tsx",
+    "./competitions/competitions-pane.tsx",
+    "./competitions/list.tsx",
+    "../lib/competitions-detail-state.ts",
+  ];
+  for (const path of payloadWired) {
+    assert.match(
+      source(path),
+      /ownerDisplayName|competitionOwnerFirstName|ownerFirstNameFromList/,
+      path,
+    );
+  }
+});

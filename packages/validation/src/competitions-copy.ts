@@ -1,3 +1,8 @@
+import { firstNameForToast } from "./crew";
+
+/** Generic {owner} fill when the API has not sent ownerDisplayName yet. */
+export const COMPETITION_OWNER_FALLBACK = "the owner";
+
 export function interpolateCompetitionCopy(
   template: string,
   vars: Record<string, string | number | null | undefined> = {},
@@ -157,6 +162,16 @@ export function competitionsRowAccessibility(count: number, requestCount?: numbe
     return interpolateCompetitionCopy(template, { N: count, R: requestCount });
   }
   return interpolateCompetitionCopy(competitionsCopy["VO-01"], { N: count });
+}
+
+export function competitionOwnerFirstName(ownerDisplayName?: string | null) {
+  const raw = ownerDisplayName?.trim();
+  return raw ? firstNameForToast(raw) : COMPETITION_OWNER_FALLBACK;
+}
+
+export function competitionCreatorFirstName(creatorDisplayName?: string | null) {
+  const raw = creatorDisplayName?.trim();
+  return raw ? firstNameForToast(raw) : "Member";
 }
 
 export function memberSubmitLabel(ownerFirstName: string) {

@@ -88,7 +88,6 @@ export default function CompetitionsListRoute() {
                   router.push(competitionsDetailHref({ competitionId: row.id, groupId }));
                 }}
                 onRetry={() => void load()}
-                ownerFirstName="Josue"
                 selectedId={null}
                 staleAt={staleAt}
                 state={state}

@@ -123,6 +123,7 @@ export async function fetchCompetitionFormContext(input: {
   let nextRequestAllowedDay: string | null = null;
   let openCount = competitionOpenCount(list);
   let cap = 3;
+  let ownerDisplayName = list.ownerDisplayName ?? probe?.ownerDisplayName ?? null;
   if (probe) {
     try {
       const detail = await getCompetition({
@@ -132,6 +133,7 @@ export async function fetchCompetitionFormContext(input: {
       nextRequestAllowedDay = detail.limits.nextRequestAllowedDay;
       openCount = detail.limits.openCount;
       cap = detail.limits.cap;
+      ownerDisplayName = detail.ownerDisplayName ?? ownerDisplayName;
     } catch {
       // List counts still let the form open; submit will surface server errors.
     }
@@ -141,6 +143,7 @@ export async function fetchCompetitionFormContext(input: {
     list,
     nextRequestAllowedDay,
     openCount,
+    ownerDisplayName,
     pendingCount: competitionPendingMineCount(list),
     requestCount: competitionRequestCount(list),
   };

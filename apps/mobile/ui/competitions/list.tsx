@@ -11,6 +11,7 @@ import {
   listRowAccessibility,
   listRowSubtitle,
   listViewerRole,
+  ownerFirstNameFromList,
   visibleListSections,
   type CompetitionListSectionKey,
 } from "../../lib/competitions-detail-state";
@@ -28,7 +29,6 @@ export function CompetitionsList({
   onNew,
   onOpen,
   onRetry,
-  ownerFirstName,
   selectedId,
   staleAt,
   state,
@@ -38,7 +38,6 @@ export function CompetitionsList({
   onNew: () => void;
   onOpen: (row: CompetitionSummary, section: CompetitionListSectionKey) => void;
   onRetry: () => void;
-  ownerFirstName: string;
   selectedId?: string | null;
   staleAt: string | null;
   state: "loading" | "error" | "ready";
@@ -65,6 +64,7 @@ export function CompetitionsList({
   const role = listViewerRole(data);
   const sections = visibleListSections(data, role);
   const empty = sections.length === 0;
+  const ownerFirstName = ownerFirstNameFromList(data);
 
   return (
     <View style={styles.stack}>

@@ -1,4 +1,6 @@
 import {
+  competitionCreatorFirstName,
+  competitionOwnerFirstName,
   competitionsCopy,
   competitionsDetailCopy,
   firstNameForToast,
@@ -58,7 +60,7 @@ export default function CompetitionDetailRoute() {
   const [toast, setToast] = useState<string | null>(null);
   const [removeUser, setRemoveUser] = useState<{ id: string; name: string } | null>(null);
   const now = new Date();
-  const ownerFirstName = "Josue";
+  const ownerFirstName = competitionOwnerFirstName(detail?.ownerDisplayName);
   const crewName = "your crew";
   const viewerTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -166,7 +168,7 @@ export default function CompetitionDetailRoute() {
                 onConfirm={() => void runConfirm()}
                 onDecline={() => setConfirm({
                   kind: "decline",
-                  name: firstNameForToast("Member"),
+                  name: competitionCreatorFirstName(detail?.creatorDisplayName),
                 })}
                 onDismissConfirm={() => setConfirm(null)}
                 onEdit={() => {

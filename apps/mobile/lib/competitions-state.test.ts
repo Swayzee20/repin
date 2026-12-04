@@ -23,6 +23,7 @@ import {
   competitionDetailKind,
   headerStatusLine,
   listRowSubtitle,
+  ownerFirstNameFromList,
   showAllZeroNotice,
   showCompetitionStandings,
   showStandingsRanks,
@@ -70,6 +71,12 @@ test("list subtitles cover live, starting, requests, removed, and cancelled", ()
   assert.equal(listRowSubtitle(member.live[0]!, now, "live"), "Your entry was removed");
   assert.match(listRowSubtitle(member.cancelled[0]!, now, "cancelled"), /Cancelled ·/);
   assert.equal(listRowSubtitle(member.myRequests[0]!, now, "myRequests"), "Waiting for approval · starts Dec 1");
+});
+
+test("owner first name comes from the list payload, not a hardcoded person", () => {
+  assert.equal(ownerFirstNameFromList(competitionsListFixture()), "Josue");
+  assert.equal(ownerFirstNameFromList(competitionsEmptyListFixture()), "the owner");
+  assert.equal(ownerFirstNameFromList(null), "the owner");
 });
 
 test("owner lists Requests then Live; members list Your requests", () => {

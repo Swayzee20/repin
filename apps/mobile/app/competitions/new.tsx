@@ -1,4 +1,4 @@
-import { competitionsCopy, requestSentToast } from "@repin/validation";
+import { competitionOwnerFirstName, competitionsCopy, requestSentToast } from "@repin/validation";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 
@@ -9,6 +9,7 @@ import {
   fetchCompetitionFormContext,
 } from "../../lib/competitions-api";
 import { readCommunityPostParam } from "../../lib/community-selection";
+import { ownerDisplayNameFromList } from "../../lib/competitions-detail-state";
 import {
   competitionFormPayload,
   draftFromCompetition,
@@ -33,7 +34,8 @@ export default function NewCompetitionScreen() {
   const { selectedGroupId } = useMainTabs();
   const groupId = readCommunityPostParam(params.groupId) ?? selectedGroupId;
   const editId = readCommunityPostParam(params.editId);
-  const ownerFirstName = readCommunityPostParam(params.ownerName) ?? "Josue";
+  const ownerNameParam = readCommunityPostParam(params.ownerName);
+  const [ownerFirstName, setOwnerFirstName] = useState(() => competitionOwnerFirstName(ownerNameParam));
   const timeZone = deviceTimeZone();
   const now = new Date();
   const preview = typeof __DEV__ !== "undefined" && __DEV__ && isLayoutPreview();
@@ -63,16 +65,21 @@ export default function NewCompetitionScreen() {
           ?? context.list.requests[0]
           ?? context.list.myRequests[0];
         setRole(sample?.viewer.role === "owner" ? "owner" : "member");
+        let ownerDisplayName = context.ownerDisplayName
+          ?? ownerDisplayNameFromList(context.list)
+          ?? ownerNameParam;
         if (editId) {
           const detail = await editCompetitionPrefill({ competitionId: editId, groupId });
           setDraft(draftFromCompetition(detail, timeZone));
           if (detail.viewer.role === "owner") setRole("owner");
+          ownerDisplayName = detail.ownerDisplayName ?? ownerDisplayName;
         }
+        setOwnerFirstName(competitionOwnerFirstName(ownerDisplayName));
       } catch {
         // Submit still talks to the server; the form stays usable.
       }
     })();
-  }, [editId, groupId, preview, timeZone]);
+  }, [editId, groupId, ownerNameParam, preview, timeZone]);
 
   const submit = async () => {
     const invalid = validateCompetitionForm(draft, timeZone, new Date());
