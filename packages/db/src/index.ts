@@ -23,6 +23,7 @@ import {
 import {
   checkDatabaseConnection,
   getDatabase,
+  resetDatabaseConnectionForTests,
   type Database,
   type DatabaseTransaction,
 } from "./connection";
@@ -71,7 +72,7 @@ import {
 } from "./goals";
 import { deleteUnapprovedCompetitionsForUser } from "./competitions";
 
-export { checkDatabaseConnection, getDatabase };
+export { checkDatabaseConnection, getDatabase, resetDatabaseConnectionForTests };
 export {
   communityCommentVisibleTo,
   communityCommentVisibleToSql,

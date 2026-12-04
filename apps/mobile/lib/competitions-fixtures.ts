@@ -103,6 +103,7 @@ export function competitionsListFixture(): CompetitionListResponse {
   const member = viewer({ role: "member", joined: false, canJoin: true, canLeave: false });
   return {
     ownerDisplayName: "Josue Flores",
+    viewerRole: "owner",
     requests: [
       competitionSummaryFixture({
         id: "comp-request-dec",
@@ -173,6 +174,7 @@ export function competitionsListFixture(): CompetitionListResponse {
 
 export function competitionsMemberListFixture(): CompetitionListResponse {
   return {
+    viewerRole: "member",
     requests: [],
     myRequests: [
       competitionSummaryFixture({

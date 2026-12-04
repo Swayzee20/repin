@@ -22,7 +22,7 @@ export function handleCompetitionRouteError(error: unknown, fallback: string) {
   }
   if (error instanceof CompetitionRequestError) {
     return NextResponse.json(
-      { error: error.code, message: error.message },
+      { error: error.message, code: error.code, message: error.message },
       { status: error.statusCode, headers: { "Cache-Control": "no-store" } },
     );
   }

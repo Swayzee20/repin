@@ -20,7 +20,7 @@ import {
   removeCompetitionEntry,
   withdrawCompetition,
 } from "../../lib/competitions-detail-api";
-import { ownerDisplayNameFromList } from "../../lib/competitions-detail-state";
+import { listViewerRole, ownerDisplayNameFromList } from "../../lib/competitions-detail-state";
 import { competitionsNewHref } from "../../lib/competitions-routes";
 import { useCompetitionDetail, useCompetitionsList } from "../../lib/use-competitions";
 import { Dialog } from "../dialog";
@@ -225,7 +225,11 @@ export function CompetitionsCommunityHost({
           <CompetitionsList
             list={list}
             now={now}
-            onNew={() => router.push(competitionsNewHref({ groupId }))}
+            onNew={() => router.push(competitionsNewHref({
+              groupId,
+              ownerName: ownerDisplayNameFromList(list),
+              role: list && listViewerRole(list) === "owner" ? "owner" : "member",
+            }))}
             onOpen={(row) => {
               router.setParams({ competitionId: row.id, pane: "competitions", post: "" });
             }}

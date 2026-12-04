@@ -23,6 +23,8 @@ import {
   competitionDetailKind,
   headerStatusLine,
   listRowSubtitle,
+  listViewerRole,
+  mergeListResponses,
   ownerFirstNameFromList,
   showAllZeroNotice,
   showCompetitionStandings,
@@ -102,6 +104,22 @@ test("owner lists Requests then Live; members list Your requests", () => {
   const member = visibleListSections(competitionsMemberListFixture(), "member");
   assert.deepEqual(member.map((section) => section.key), ["myRequests", "live", "cancelled"]);
   assert.equal(visibleListSections(competitionsEmptyListFixture(), "owner").length, 0);
+});
+
+test("empty list viewerRole is owner when the API says so, not inferred as member", () => {
+  assert.equal(listViewerRole(competitionsEmptyListFixture()), "member");
+  assert.equal(
+    listViewerRole({ ...competitionsEmptyListFixture(), viewerRole: "owner" }),
+    "owner",
+  );
+  assert.equal(listViewerRole(competitionsListFixture()), "owner");
+  assert.equal(listViewerRole(competitionsMemberListFixture()), "member");
+  const merged = mergeListResponses(
+    { ...competitionsEmptyListFixture(), viewerRole: "owner" },
+    competitionsEmptyListFixture(),
+  );
+  assert.equal(merged.viewerRole, "owner");
+  assert.equal(listViewerRole(merged), "owner");
 });
 
 test("countdown copy never reads 0 days", () => {
