@@ -99,7 +99,7 @@ export function listRowSubtitle(
   }
   if (row.viewer.removed) return competitionsDetailCopy["ADD-20"];
   if (section === "requests") {
-    const name = competitionCreatorFirstName(row.creatorDisplayName);
+    const name = competitionCreatorFirstName(row.createdByDisplayName);
     return interpolateCompetitionCopy(competitionsCopy["LST-08"], {
       name,
       date: formatCompetitionDay(new Date(row.startsAt), row.timeZone),

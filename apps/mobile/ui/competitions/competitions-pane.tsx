@@ -189,7 +189,7 @@ export function CompetitionsCommunityHost({
             }}
             onCancelCompetition={() => setConfirm({ kind: "cancel", title: detail?.title ?? "" })}
             onConfirm={() => void runConfirm()}
-            onDecline={() => setConfirm({ kind: "decline", name: competitionCreatorFirstName(detail?.creatorDisplayName) })}
+            onDecline={() => setConfirm({ kind: "decline", name: competitionCreatorFirstName(detail?.createdByDisplayName) })}
             onDismissConfirm={() => setConfirm(null)}
             onEdit={() => {
               if (!competitionId) return;

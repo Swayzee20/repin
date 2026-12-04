@@ -74,6 +74,10 @@ test("competition API authorization, privacy, settlement, limits, flag, and fail
     assert.equal(created.approvalStatus, "pending");
     assert.equal(created.viewer.canApprove, false);
     assert.equal(created.standings, null);
+    assert.equal(created.createdByUserId, maya.id);
+    assert.equal(created.createdByDisplayName, "Maya");
+    assert.equal(created.ownerDisplayName, "Ada");
+    assert.equal("creatorDisplayName" in created, false);
 
     assert.equal(await db.getCompetitionDetailForMember({
       userId: byron.id, groupId: crew.id, competitionId: created.id, now: NOW,
@@ -96,21 +100,29 @@ test("competition API authorization, privacy, settlement, limits, flag, and fail
     });
     assert.equal(ownerView.viewer.canApprove, true);
     assert.equal(ownerView.viewer.role, "owner");
+    assert.equal(ownerView.createdByDisplayName, "Maya");
+    assert.equal(ownerView.ownerDisplayName, "Ada");
 
     const listedForOwner = await db.listCompetitionsForMember({
       userId: ada.id, groupId: crew.id, now: NOW,
     });
     assert.equal(listedForOwner.requests.length, 1);
     assert.equal(listedForOwner.live.length, 0);
+    assert.equal(listedForOwner.ownerDisplayName, "Ada");
+    assert.equal(listedForOwner.requests[0].createdByDisplayName, "Maya");
+    assert.equal(listedForOwner.requests[0].ownerDisplayName, "Ada");
     const listedForMember = await db.listCompetitionsForMember({
       userId: byron.id, groupId: crew.id, now: NOW,
     });
     assert.equal(listedForMember.requests.length, 0);
     assert.equal(listedForMember.myRequests.length, 0);
+    assert.equal(listedForMember.ownerDisplayName, "Ada");
     const listedForMaya = await db.listCompetitionsForMember({
       userId: maya.id, groupId: crew.id, now: NOW,
     });
     assert.equal(listedForMaya.myRequests.length, 1);
+    assert.equal(listedForMaya.myRequests[0].createdByDisplayName, "Maya");
+    assert.equal(listedForMaya.ownerDisplayName, "Ada");
 
     await assert.rejects(
       () => db.createCompetitionForMember({

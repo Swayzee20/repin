@@ -51,7 +51,7 @@ export function ReviewCard({
     ? interpolateCompetitionCopy(
       startPassed ? competitionsDetailCopy["REV-15"].expired : competitionsDetailCopy["REV-15"].upcoming,
       {
-        name: competitionCreatorFirstName(detail.creatorDisplayName),
+        name: competitionCreatorFirstName(detail.createdByDisplayName),
         date: formatCompetitionDay(new Date(detail.startsAt), detail.timeZone),
       },
     )

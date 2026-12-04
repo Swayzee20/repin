@@ -168,7 +168,7 @@ export default function CompetitionDetailRoute() {
                 onConfirm={() => void runConfirm()}
                 onDecline={() => setConfirm({
                   kind: "decline",
-                  name: competitionCreatorFirstName(detail?.creatorDisplayName),
+                  name: competitionCreatorFirstName(detail?.createdByDisplayName),
                 })}
                 onDismissConfirm={() => setConfirm(null)}
                 onEdit={() => {

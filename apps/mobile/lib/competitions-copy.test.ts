@@ -58,6 +58,8 @@ test("owner copy uses the payload first name or a generic fallback", () => {
   assert.equal(competitionOwnerFirstName(""), "the owner");
   assert.equal(competitionCreatorFirstName("Maya L."), "Maya");
   assert.equal(competitionCreatorFirstName(null), "Member");
+  assert.equal(competitionCreatorFirstName(""), "Member");
+  assert.equal(competitionCreatorFirstName("   "), "Member");
   assert.equal(requestSentToast("the owner"), "Request sent to the owner");
   assert.match(emptyCompetitionsBody("member", "the owner"), /the owner/);
 });

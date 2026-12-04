@@ -46,6 +46,7 @@ export function competitionSummaryFixture(
     membersIn: 5,
     membersTotal: 6,
     viewer: viewer({ rank: 3 }),
+    createdByDisplayName: "Josue Flores",
     ownerDisplayName: "Josue Flores",
     ...overrides,
   };
@@ -120,7 +121,7 @@ export function competitionsListFixture(): CompetitionListResponse {
           canJoin: false,
           canLeave: false,
         }),
-        creatorDisplayName: "Maya L.",
+        createdByDisplayName: "Maya L.",
       }),
     ],
     myRequests: [],
@@ -232,6 +233,7 @@ export function pendingOwnerDetailFixture(): CompetitionDetail {
     approvalStatus: "pending",
     membersIn: 0,
     standings: [],
+    createdByDisplayName: "Maya L.",
     viewer: viewer({
       role: "owner",
       joined: false,

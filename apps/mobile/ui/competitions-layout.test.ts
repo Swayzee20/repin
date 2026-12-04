@@ -102,6 +102,7 @@ test("production competition screens never hardcode a person's name", () => {
     const code = source(path);
     assert.equal(code.includes('"Josue"'), false, path);
     assert.equal(code.includes("'Josue'"), false, path);
+    assert.equal(code.includes("creatorDisplayName"), false, path);
   }
   const payloadWired = [
     "../app/competitions/new.tsx",
@@ -116,5 +117,16 @@ test("production competition screens never hardcode a person's name", () => {
       /ownerDisplayName|competitionOwnerFirstName|ownerFirstNameFromList/,
       path,
     );
+  }
+  const creatorWired = [
+    "../app/(tabs)/community/competitions/[competitionId].tsx",
+    "./competitions/competitions-pane.tsx",
+    "./competitions/review.tsx",
+    "../lib/competitions-detail-state.ts",
+  ];
+  for (const path of creatorWired) {
+    const code = source(path);
+    assert.match(code, /createdByDisplayName/, path);
+    assert.equal(code.includes("creatorDisplayName"), false, path);
   }
 });
