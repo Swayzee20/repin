@@ -20,7 +20,7 @@ begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 -- Insert verified API-role override here, if needed, before the preflight.
-do $preflight$
+do $$
 declare
   app_table text;
   required_column text;
@@ -119,14 +119,17 @@ begin
       select 1 from pg_catalog.pg_class as c
       join pg_catalog.pg_roles as owner on owner.oid = c.relowner
       where c.oid = to_regclass('public.' || app_table)
-        and owner.rolbypassrls
-        and not owner.rolsuper
+        and (
+          owner.rolname in ('anon', 'authenticated')
+          or pg_catalog.pg_has_role('anon', owner.oid, 'MEMBER')
+          or pg_catalog.pg_has_role('authenticated', owner.oid, 'MEMBER')
+        )
     ) then
       raise exception
-        'Table owner of % has BYPASSRLS; do not grant BYPASSRLS', app_table;
+        'Table owner of % must not be a client role or assumable by anon/authenticated', app_table;
     end if;
   end loop;
-end $preflight$;
+end $$;
 
 create or replace function private.is_group_owner(target_group_id uuid)
 returns boolean
@@ -208,7 +211,7 @@ end $$;
 grant execute on function private.is_group_owner(uuid) to authenticated;
 grant execute on function private.competition_visible_to(uuid, uuid) to authenticated;
 
-do $api_grants$
+do $$
 declare
   api_role_name text := coalesce(nullif(current_setting('repin.visibility_api_role', true), ''), current_user);
 begin
@@ -221,7 +224,7 @@ begin
     'grant execute on function private.is_group_owner(uuid) to %I',
     api_role_name
   );
-end $api_grants$;
+end $$;
 
 alter table public.competitions enable row level security;
 alter table public.competitions force row level security;
