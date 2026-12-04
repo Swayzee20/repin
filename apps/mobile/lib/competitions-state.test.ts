@@ -9,6 +9,7 @@ import {
   allZeroDetailFixture,
   coWinnerDetailFixture,
   competitionDetailFixture,
+  competitionSummaryFixture,
   competitionsEmptyListFixture,
   competitionsListFixture,
   competitionsMemberListFixture,
@@ -31,6 +32,7 @@ import {
   showStandingsRanks,
   showWinnerCard,
   standingRankLabel,
+  uniqueCompetitionSummaries,
   visibleListSections,
   winnerTitle,
 } from "./competitions-detail-state";
@@ -104,6 +106,36 @@ test("owner lists Requests then Live; members list Your requests", () => {
   const member = visibleListSections(competitionsMemberListFixture(), "member");
   assert.deepEqual(member.map((section) => section.key), ["myRequests", "live", "cancelled"]);
   assert.equal(visibleListSections(competitionsEmptyListFixture(), "owner").length, 0);
+});
+
+test("merge and list grouping keep one row when the same cancelled id appears twice", () => {
+  const cancelled = competitionSummaryFixture({
+    id: "comp-cancelled-week",
+    title: "Most workouts · this week",
+    state: "cancelled",
+    startsAt: "2026-12-05T06:00:00.000Z",
+  });
+  const open = {
+    ...competitionsEmptyListFixture(),
+    cancelled: [cancelled],
+  };
+  const ended = {
+    ...competitionsEmptyListFixture(),
+    cancelled: [cancelled],
+  };
+  const merged = mergeListResponses(open, ended);
+  assert.equal(merged.cancelled.length, 1);
+  assert.equal(merged.cancelled[0]?.id, "comp-cancelled-week");
+  assert.deepEqual(uniqueCompetitionSummaries([cancelled, cancelled]).map((row) => row.id), [
+    "comp-cancelled-week",
+  ]);
+  const sections = visibleListSections({
+    ...competitionsEmptyListFixture(),
+    cancelled: [cancelled, { ...cancelled }],
+  }, "owner");
+  assert.deepEqual(sections.map((section) => section.key), ["cancelled"]);
+  assert.equal(sections[0]?.rows.length, 1);
+  assert.equal(sections[0]?.rows[0]?.id, "comp-cancelled-week");
 });
 
 test("empty list viewerRole is owner when the API says so, not inferred as member", () => {

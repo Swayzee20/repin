@@ -78,6 +78,7 @@ export async function createCompetition(
   payload: CreateCompetitionInput,
 ): Promise<CompetitionDetail> {
   const headers = await authHeader();
+  // One attempt. POSTs are not idempotent; do not retry on 5xx or timeout.
   const response = await fetch(
     `${apiUrl}/api/groups/${encodeURIComponent(groupId)}/competitions`,
     {

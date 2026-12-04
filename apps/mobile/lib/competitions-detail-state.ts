@@ -173,21 +173,38 @@ export function listSectionEyebrow(key: CompetitionListSectionKey, role: Competi
   return role;
 }
 
+export function uniqueCompetitionSummaries(rows: readonly CompetitionSummary[]) {
+  const seen = new Set<string>();
+  const unique: CompetitionSummary[] = [];
+  for (const row of rows) {
+    if (seen.has(row.id)) continue;
+    seen.add(row.id);
+    unique.push(row);
+  }
+  return unique;
+}
+
 export function visibleListSections(
   list: CompetitionListResponse,
   role: CompetitionViewerStatus["role"],
 ): Array<{ key: CompetitionListSectionKey; rows: CompetitionSummary[] }> {
   const sections: Array<{ key: CompetitionListSectionKey; rows: CompetitionSummary[] }> = [];
-  if (role === "owner" && list.requests.length) {
-    sections.push({ key: "requests", rows: list.requests });
-  }
-  if (role !== "owner" && list.myRequests.length) {
-    sections.push({ key: "myRequests", rows: list.myRequests });
-  }
-  if (list.live.length) sections.push({ key: "live", rows: list.live });
-  if (list.starting.length) sections.push({ key: "starting", rows: list.starting });
-  if (list.ended.length) sections.push({ key: "ended", rows: list.ended });
-  if (list.cancelled.length) sections.push({ key: "cancelled", rows: list.cancelled });
+  const seen = new Set<string>();
+  const take = (key: CompetitionListSectionKey, rows: CompetitionSummary[]) => {
+    const unique: CompetitionSummary[] = [];
+    for (const row of rows) {
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      unique.push(row);
+    }
+    if (unique.length) sections.push({ key, rows: unique });
+  };
+  if (role === "owner") take("requests", list.requests);
+  if (role !== "owner") take("myRequests", list.myRequests);
+  take("live", list.live);
+  take("starting", list.starting);
+  take("ended", list.ended);
+  take("cancelled", list.cancelled);
   return sections;
 }
 
@@ -443,13 +460,13 @@ export function mergeListResponses(
   ended: CompetitionListResponse,
 ): CompetitionListResponse {
   return {
-    cancelled: [...open.cancelled, ...ended.cancelled],
-    ended: ended.ended,
-    live: open.live,
-    myRequests: open.myRequests,
+    cancelled: uniqueCompetitionSummaries([...open.cancelled, ...ended.cancelled]),
+    ended: uniqueCompetitionSummaries(ended.ended),
+    live: uniqueCompetitionSummaries(open.live),
+    myRequests: uniqueCompetitionSummaries(open.myRequests),
     ownerDisplayName: open.ownerDisplayName ?? ended.ownerDisplayName ?? null,
-    requests: open.requests,
-    starting: open.starting,
+    requests: uniqueCompetitionSummaries(open.requests),
+    starting: uniqueCompetitionSummaries(open.starting),
     viewerRole: open.viewerRole ?? ended.viewerRole,
   };
 }

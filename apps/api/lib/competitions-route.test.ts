@@ -73,6 +73,26 @@ test("list and detail fill createdByDisplayName and optional ownerDisplayName", 
   assert.equal(competitionTypes.includes("creatorDisplayName"), false);
 });
 
+test("list GET passes open/ended into the db helper so cancelled is not returned twice", () => {
+  assert.match(listRoute, /state: query\.data\.state/);
+  assert.match(dbCompetitions, /input\.state === "open"/);
+  assert.match(dbCompetitions, /input\.state === "ended"/);
+  assert.match(dbCompetitions, /empty\.cancelled = \[\]/);
+});
+
+test("cancel writes cancelled_at in one transaction and never opens a second pool connection", () => {
+  const start = dbCompetitions.indexOf("export async function cancelCompetitionForMember");
+  const end = dbCompetitions.indexOf("export async function removeCompetitionEntryForMember");
+  assert.ok(start >= 0 && end > start);
+  const body = dbCompetitions.slice(start, end);
+  assert.match(body, /getDatabase\(\)\.transaction/);
+  assert.equal((body.match(/getDatabase\(\)/g) ?? []).length, 1);
+  assert.match(body, /state: "cancelled"/);
+  assert.match(body, /cancelledAt: now/);
+  assert.match(body, /database: transaction/);
+  assert.equal(body.includes("listBlockedUsersForMember("), false);
+});
+
 test("list payload includes crew viewerRole even when every section is empty", () => {
   assert.match(dbCompetitions, /viewerRole: crewViewerRole\(membership, input.userId\)/);
   assert.match(competitionTypes, /viewerRole\?: "owner" \| "member"/);

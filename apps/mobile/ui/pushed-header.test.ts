@@ -318,10 +318,12 @@ test("history, bests, and personal workout detail keep pushed-header chrome", ()
   }
 });
 
-test("Highlights and Activity use titled measured clearance like Crew, and untitled screens stay on pushedHeaderClearance", () => {
+test("Highlights, Activity, and Competitions use titled measured clearance like Crew, and untitled screens stay on pushedHeaderClearance", () => {
   const context = sourceOf("./community-context-screen.tsx");
   const highlights = sourceOf("../app/(tabs)/community/highlights.tsx");
   const activity = sourceOf("../app/(tabs)/community/activity.tsx");
+  const competitionsList = sourceOf("../app/(tabs)/community/competitions/index.tsx");
+  const competitionsDetail = sourceOf("../app/(tabs)/community/competitions/[competitionId].tsx");
 
   assert.match(context, /from "expo-router\/react-navigation"/);
   assert.match(context, /const insets = useSafeAreaInsets\(\);/);
@@ -335,9 +337,13 @@ test("Highlights and Activity use titled measured clearance like Crew, and untit
   assert.equal(context.includes("tabScreenTopStyle"), true);
   assert.match(context, /paddingTop: headerClearance/);
 
-  for (const route of [highlights, activity]) {
-    assert.match(route, /headerTitle: "/);
+  for (const route of [highlights, activity, competitionsList, competitionsDetail]) {
+    assert.match(route, /headerTitle:/);
     assert.match(route, /pushedHeaderScreenOptions/);
+  }
+  for (const screen of [competitionsList, competitionsDetail]) {
+    assert.match(screen, /titledPushedHeaderClearance/);
+    assert.match(screen, /paddingTop: headerClearance/);
   }
 
   for (const strip of strips) {

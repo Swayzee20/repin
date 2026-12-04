@@ -42,6 +42,7 @@ export async function GET(request: Request, context: RouteContext) {
     const list = await listCompetitionsForMember({
       userId: user.id,
       groupId: groupId.data,
+      state: query.data.state,
     });
     if (!list) return competitionNotFound();
     return NextResponse.json(list, { headers: { "Cache-Control": "no-store" } });

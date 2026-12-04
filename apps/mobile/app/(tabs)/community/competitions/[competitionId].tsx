@@ -7,6 +7,7 @@ import {
   leaveToast,
 } from "@repin/validation";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { useEffect, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -37,8 +38,10 @@ import {
   pushedHeaderScreenOptions,
   pushedNativeHeaderEnabled,
   pushedShowsRoundBack,
+  titledPushedHeaderClearance,
 } from "../../../../ui/pushed-header";
 import { colors, spacing, type } from "../../../../ui/theme";
+import { useStripState } from "../../../../ui/vertical-bar-edge";
 
 export default function CompetitionDetailRoute() {
   const router = useRouter();
@@ -52,6 +55,14 @@ export default function CompetitionDetailRoute() {
   const groupId = readCommunityPostParam(params.groupId) ?? selectedGroupId;
   const competitionId = readCommunityPostParam(params.competitionId);
   const nativeHeader = pushedNativeHeaderEnabled(Platform.OS);
+  const strip = useStripState();
+  const headerHeight = useHeaderHeight();
+  const headerClearance = titledPushedHeaderClearance({
+    headerHeight,
+    platform: Platform.OS,
+    safeTop: insets.top,
+    strip,
+  });
   const { detail, error, load, notFound, pending, setDetail, setPending } = useCompetitionDetail(
     groupId,
     competitionId,
@@ -128,6 +139,7 @@ export default function CompetitionDetailRoute() {
       ) : null}
       <View style={[styles.root, tabScreenTopStyle(insets.top)]}>
         <SafeAreaView edges={["left", "right", "bottom"]} style={styles.flex}>
+          <View style={headerClearance > 0 ? [styles.flex, { paddingTop: headerClearance }] : styles.flex}>
           <WideColumn fill>
             <View style={styles.header}>
               {pushedShowsRoundBack(Platform.OS) ? (
@@ -199,6 +211,7 @@ export default function CompetitionDetailRoute() {
               />
             </ScrollView>
           </WideColumn>
+          </View>
         </SafeAreaView>
         <Dialog onDismiss={() => setRemoveUser(null)} visible={removeUser != null}>
           {removeUser ? (

@@ -476,6 +476,23 @@ test("competition API authorization, privacy, settlement, limits, flag, and fail
     });
     assert.equal(cancelled.state, "cancelled");
     assert.deepEqual(cancelled.winners, []);
+    const openList = await db.listCompetitionsForMember({
+      userId: sam.id, groupId: crew.id, now: NOW, state: "open",
+    });
+    assert.equal(openList.cancelled.some((row) => row.id === cancelled.id), false);
+    assert.equal(openList.live.some((row) => row.id === cancelled.id), false);
+    assert.equal(openList.starting.some((row) => row.id === cancelled.id), false);
+    const endedList = await db.listCompetitionsForMember({
+      userId: sam.id, groupId: crew.id, now: NOW, state: "ended",
+    });
+    assert.equal(endedList.cancelled.filter((row) => row.id === cancelled.id).length, 1);
+    assert.equal(endedList.live.some((row) => row.id === cancelled.id), false);
+    assert.equal(endedList.starting.some((row) => row.id === cancelled.id), false);
+    assert.equal(
+      [...openList.cancelled, ...endedList.cancelled].filter((row) => row.id === cancelled.id).length,
+      1,
+    );
+    assert.equal(cancelled.viewer.canCancel, false);
     await assert.rejects(
       () => db.cancelCompetitionForMember({
         userId: sam.id, groupId: crew.id, competitionId: created.id, now: NOW,
