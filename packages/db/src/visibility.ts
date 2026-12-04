@@ -9,6 +9,20 @@ function asUuid(value: AnyColumn | SQL | string) {
   return typeof value === "string" ? sql`${value}::uuid` : value;
 }
 
+/**
+ * Canonical competition visibility predicate. Every list, detail, standings,
+ * Home, count, and push-recipient query in later PRs must use this, never an
+ * inline copy. Mirrors private.competition_visible_to: active member of an
+ * open crew, and approved, or creator of pending/declined/expired, or current
+ * owner of pending. withdrawn is visible to nobody.
+ */
+export function competitionVisibleToSql(
+  viewerId: AnyColumn | SQL | string,
+  competitionId: AnyColumn | SQL | string,
+) {
+  return sql`private.competition_visible_to(${asUuid(viewerId)}, ${asUuid(competitionId)})`;
+}
+
 /** Canonical social-post predicate. Callers must not reimplement these checks. */
 export function communityPostVisibleToSql(
   viewerId: AnyColumn | SQL | string,
@@ -92,6 +106,13 @@ async function booleanFromSql(fragment: SQL) {
   );
   const rows = result.rows as Array<{ visible?: boolean | null }>;
   return rows[0]?.visible === true;
+}
+
+export async function competitionVisibleTo(
+  viewerId: string,
+  competitionId: string,
+) {
+  return booleanFromSql(competitionVisibleToSql(viewerId, competitionId));
 }
 
 export async function communityPostVisibleTo(viewerId: string, postId: string) {
