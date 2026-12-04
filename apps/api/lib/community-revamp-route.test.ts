@@ -47,3 +47,9 @@ test("Home and Community Highlights share one server definition", () => {
   assert.match(dbRevamp, /HIGHLIGHT_WEEKLY_MIN/);
   assert.equal(dbRevamp.includes("rank"), false);
 });
+
+test("board summary adds competition counts through the shared helper", () => {
+  assert.match(dbRevamp, /getBoardCompetitionFields/);
+  assert.match(dbRevamp, /\.\.\.competitionFields/);
+  assert.match(home, /competitionCount: crew.competitionCount/);
+});

@@ -31,6 +31,14 @@ test("mixed Community v=2 skips the legacy workout query and hydrates the page b
   assert.equal(route.includes("limit ?? 30"), false);
 });
 
+test("home view attaches optional competition fields without reordering existing keys", () => {
+  assert.match(route, /getHomeCompetitionFields/);
+  assert.match(route, /crewHighlights: namedCrewHighlights\(crewHighlights\),\s*\n\s*\.\.\.competitionFields/s);
+  const crewHighlightsIndex = route.indexOf("crewHighlights: namedCrewHighlights");
+  const competitionIndex = route.indexOf("...competitionFields");
+  assert.ok(crewHighlightsIndex > 0 && competitionIndex > crewHighlightsIndex);
+});
+
 test("crew highlights go through the shared visibility predicate and posts, not other members' sessions", () => {
   assert.match(dbHome, /listCrewHighlightsForMember/);
   assert.match(dbHome, /homeHighlightsFromCrew/);

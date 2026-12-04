@@ -139,7 +139,9 @@ test("winner card is co-winners or omitted when all zeros", () => {
   assert.equal(competitionDetailKind(co, now), "frozen");
   assert.equal(showWinnerCard("frozen", co.winners), true);
   assert.equal(winnerTitle(co.winners), "Maya, Sam, and Alex won");
-  assert.equal(standingRankLabel(co.standings[0]!, true), "1=");
+  const firstStanding = co.standings?.[0];
+  assert.ok(firstStanding);
+  assert.equal(standingRankLabel(firstStanding, true), "1=");
   const zeros = allZeroDetailFixture();
   assert.equal(showWinnerCard("frozen", zeros.winners), false);
   assert.equal(showAllZeroNotice("frozen", zeros.winners, zeros.standings), true);

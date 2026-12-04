@@ -251,9 +251,13 @@ export function showCompetitionStandings(kind: CompetitionDetailKind) {
     || kind === "removed";
 }
 
-export function showStandingsRanks(kind: CompetitionDetailKind, rows: CompetitionStandingRow[]) {
+export function showStandingsRanks(
+  kind: CompetitionDetailKind,
+  rows: CompetitionStandingRow[] | null,
+) {
+  const standings = rows ?? [];
   if (kind === "starting_joined") return false;
-  if (kind === "frozen" && rows.every((row) => !row.value)) return false;
+  if (kind === "frozen" && standings.every((row) => !row.value)) return false;
   return true;
 }
 
@@ -261,8 +265,12 @@ export function showWinnerCard(kind: CompetitionDetailKind, winners: Competition
   return kind === "frozen" && winners.length > 0;
 }
 
-export function showAllZeroNotice(kind: CompetitionDetailKind, winners: CompetitionWinner[], rows: CompetitionStandingRow[]) {
-  return kind === "frozen" && winners.length === 0 && rows.length > 0;
+export function showAllZeroNotice(
+  kind: CompetitionDetailKind,
+  winners: CompetitionWinner[],
+  rows: CompetitionStandingRow[] | null,
+) {
+  return kind === "frozen" && winners.length === 0 && (rows ?? []).length > 0;
 }
 
 export function headerStatusLine(detail: CompetitionDetail, now: Date) {

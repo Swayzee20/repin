@@ -22,6 +22,10 @@ import {
   type CrewNotificationPrefs,
 } from "@repin/validation";
 
+import {
+  withdrawCrewPendingCompetitions,
+  withdrawMemberCompetitionState,
+} from "./competitions";
 import { getDatabase, type DatabaseTransaction } from "./connection";
 import { activeMembership, openGroup } from "./membership";
 import * as schema from "./schema";
@@ -404,6 +408,11 @@ export async function removeCrewMember(input: {
     }
 
     const now = new Date();
+    await withdrawMemberCompetitionState(transaction, {
+      groupId: input.groupId,
+      userId: input.memberId,
+      now,
+    });
     await endMembership(transaction, {
       groupId: input.groupId,
       userId: input.memberId,
@@ -433,6 +442,11 @@ export async function leaveCrew(input: { userId: string; groupId: string }) {
       );
     }
 
+    await withdrawMemberCompetitionState(transaction, {
+      groupId: input.groupId,
+      userId: input.userId,
+      now,
+    });
     await endMembership(transaction, {
       groupId: input.groupId,
       userId: input.userId,
@@ -444,6 +458,7 @@ export async function leaveCrew(input: { userId: string; groupId: string }) {
     });
 
     if (membership.role === "owner" && memberCount <= 1) {
+      await withdrawCrewPendingCompetitions(transaction, input.groupId, now);
       await transaction
         .update(schema.groups)
         .set({ closedAt: now })

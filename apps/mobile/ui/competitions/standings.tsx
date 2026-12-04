@@ -25,11 +25,12 @@ export function StandingsCard({
   onCountedWorkouts?: () => void;
   onRemove?: (row: CompetitionStandingRow) => void;
 }) {
-  const showRanks = showStandingsRanks(kind, detail.standings);
+  const rows = detail.standings ?? [];
+  const showRanks = showStandingsRanks(kind, rows);
   const canRemove = detail.viewer.canRemove;
   return (
     <Card style={styles.card}>
-      {detail.standings.map((row, index) => (
+      {rows.map((row, index) => (
         <StandingRow
           canRemove={canRemove && !row.isViewer}
           divider={index > 0}
