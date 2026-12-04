@@ -5,6 +5,7 @@ import type {
   CompetitionDetail,
   CompetitionKind,
   CompetitionLimits,
+  CompetitionListState,
   CompetitionListResponse,
   CompetitionMetric,
   CompetitionRemovedFooterRow,
@@ -1004,6 +1005,7 @@ export async function listCompetitionsForMember(input: {
   userId: string;
   groupId: string;
   now?: Date;
+  state?: CompetitionListState;
 }): Promise<CompetitionListResponse | null> {
   if (!await competitionsAvailable()) return null;
   const now = input.now ?? new Date();
@@ -1093,6 +1095,15 @@ export async function listCompetitionsForMember(input: {
     else if (state === "active" || state === "settling") empty.live.push(summary);
     else if (state === "ended") empty.ended.push(summary);
     else if (state === "cancelled") empty.cancelled.push(summary);
+  }
+  if (input.state === "open") {
+    empty.ended = [];
+    empty.cancelled = [];
+  } else if (input.state === "ended") {
+    empty.requests = [];
+    empty.myRequests = [];
+    empty.live = [];
+    empty.starting = [];
   }
   return empty;
 }

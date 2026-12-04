@@ -1,5 +1,6 @@
 import type { CompetitionDetail, CompetitionListResponse } from "@repin/types";
 import { staleBannerTime } from "@repin/validation";
+import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { deviceTimeZone, listCompetitions } from "./competitions-api";
@@ -10,6 +11,11 @@ import {
   competitionsListFixture,
   competitionDetailFixture,
 } from "./competitions-fixtures";
+import {
+  getWorkoutDataRevision,
+  isFresh,
+  type FreshnessRecord,
+} from "./data-freshness";
 import { isLayoutPreview } from "./layout-preview";
 
 export function useCompetitionsList(groupId: string | null) {
@@ -19,6 +25,9 @@ export function useCompetitionsList(groupId: string | null) {
   const [staleAt, setStaleAt] = useState<string | null>(null);
   const timeZone = deviceTimeZone();
   const generation = useRef(0);
+  const listRef = useRef(list);
+  listRef.current = list;
+  const lastSuccessfulLoad = useRef<FreshnessRecord | null>(null);
 
   const load = useCallback(async () => {
     if (preview) {
@@ -31,9 +40,12 @@ export function useCompetitionsList(groupId: string | null) {
       setState("ready");
       return;
     }
+    const workoutRevision = getWorkoutDataRevision();
+    const key = `competitions:${groupId}:${timeZone}`;
+    if (listRef.current && isFresh(lastSuccessfulLoad.current, key, workoutRevision)) return;
     const current = generation.current + 1;
     generation.current = current;
-    setState((previous) => (list ? previous : "loading"));
+    setState((previous) => (listRef.current ? previous : "loading"));
     try {
       const [open, ended] = await Promise.all([
         listCompetitions({ groupId, state: "open", timeZone }),
@@ -41,18 +53,23 @@ export function useCompetitionsList(groupId: string | null) {
       ]);
       if (generation.current !== current) return;
       setList(mergeListResponses(open, ended));
+      lastSuccessfulLoad.current = {
+        key,
+        loadedAt: Date.now(),
+        workoutRevision,
+      };
       setStaleAt(null);
       setState("ready");
     } catch {
       if (generation.current !== current) return;
-      if (list) setStaleAt(staleBannerTime());
+      if (listRef.current) setStaleAt(staleBannerTime());
       else setState("error");
     }
-  }, [groupId, list, preview, timeZone]);
+  }, [groupId, preview, timeZone]);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     void load();
-  }, [groupId, preview, timeZone]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [load]));
 
   return { list, load, staleAt, state, timeZone };
 }
@@ -66,6 +83,7 @@ export function useCompetitionDetail(groupId: string | null, competitionId: stri
   const [notFound, setNotFound] = useState(false);
   const [pending, setPending] = useState(false);
   const generation = useRef(0);
+  const lastSuccessfulLoad = useRef<FreshnessRecord | null>(null);
 
   const load = useCallback(async () => {
     if (!groupId || !competitionId) {
@@ -80,6 +98,9 @@ export function useCompetitionDetail(groupId: string | null, competitionId: stri
       setError(null);
       return;
     }
+    const workoutRevision = getWorkoutDataRevision();
+    const key = `competition:${groupId}:${competitionId}`;
+    if (isFresh(lastSuccessfulLoad.current, key, workoutRevision)) return;
     const current = generation.current + 1;
     generation.current = current;
     try {
@@ -88,6 +109,11 @@ export function useCompetitionDetail(groupId: string | null, competitionId: stri
       setDetail(next);
       setNotFound(false);
       setError(null);
+      lastSuccessfulLoad.current = {
+        key,
+        loadedAt: Date.now(),
+        workoutRevision,
+      };
     } catch (loadError) {
       if (generation.current !== current) return;
       if (isCompetitionNotFound(loadError)) {
@@ -100,9 +126,13 @@ export function useCompetitionDetail(groupId: string | null, competitionId: stri
     }
   }, [competitionId, groupId, preview]);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     void load();
-  }, [load]);
+  }, [load]));
+
+  useEffect(() => {
+    lastSuccessfulLoad.current = null;
+  }, [competitionId, groupId]);
 
   return { detail, error, load, notFound, pending, setDetail, setPending };
 }

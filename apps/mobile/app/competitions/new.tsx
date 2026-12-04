@@ -1,6 +1,6 @@
 import { competitionOwnerFirstName, competitionsCopy, requestSentToast } from "@repin/validation";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   createCompetition,
@@ -50,6 +50,7 @@ export default function NewCompetitionScreen() {
   const [role, setRole] = useState<CompetitionFormRole>(roleParam === "owner" ? "owner" : "member");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -80,6 +81,7 @@ export default function NewCompetitionScreen() {
   }, [editId, groupId, ownerNameParam, preview, timeZone]);
 
   const submit = async () => {
+    if (savingRef.current) return;
     const invalid = validateCompetitionForm(draft, timeZone, new Date());
     if (invalid) {
       setError(invalid);
@@ -90,6 +92,7 @@ export default function NewCompetitionScreen() {
       router.back();
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -97,6 +100,7 @@ export default function NewCompetitionScreen() {
       setToast(role === "owner" ? competitionsCopy["TST-06"] : requestSentToast(ownerFirstName));
       router.back();
     } catch (saveError) {
+      savingRef.current = false;
       setError(saveError instanceof Error ? saveError.message : competitionsCopy["ST-05"]);
       setSaving(false);
     }

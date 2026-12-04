@@ -97,7 +97,7 @@ export function CompetitionsList({
             {section.rows.map((row, index) => (
               <CompetitionListRow
                 divider={index > 0}
-                key={row.id}
+                key={`${section.key}:${row.id}`}
                 now={now}
                 onPress={() => onOpen(row, section.key)}
                 row={row}

@@ -49,6 +49,54 @@ test("Community competitions row sits 8 pt under entry row D and 12 pt above the
   assert.equal((community.match(/competitionsRow=\{competitionsRow\}/g) ?? []).length, 2);
 });
 
+test("pushed competitions list and detail clear the transparent native title like Highlights", () => {
+  const list = source("../app/(tabs)/community/competitions/index.tsx");
+  const detail = source("../app/(tabs)/community/competitions/[competitionId].tsx");
+  const pane = source("./competitions/competitions-pane.tsx");
+  const form = source("../app/competitions/new.tsx");
+  const api = source("../lib/competitions-api.ts");
+  for (const screen of [list, detail]) {
+    assert.match(screen, /from "expo-router\/react-navigation"/);
+    assert.match(screen, /const insets = useSafeAreaInsets\(\);/);
+    assert.match(screen, /const headerHeight = useHeaderHeight\(\);/);
+    assert.equal((screen.match(/useHeaderHeight\(/g) ?? []).length, 1);
+    assert.match(
+      screen,
+      /const headerClearance = titledPushedHeaderClearance\(\{\s+headerHeight,\s+platform: Platform\.OS,\s+safeTop: insets\.top,\s+strip,\s+\}\);/,
+    );
+    assert.match(screen, /tabScreenTopStyle\(insets\.top\)/);
+    assert.match(screen, /paddingTop: headerClearance/);
+    assert.match(screen, /pushedHeaderScreenOptions/);
+    assert.equal(screen.includes("contentInsetAdjustmentBehavior"), false);
+    assert.equal(screen.includes("automaticallyAdjustContentInsets"), false);
+    assert.equal(screen.includes("contentOffset"), false);
+    assert.equal(screen.includes("SectionList"), false);
+  }
+  assert.equal(pane.includes("titledPushedHeaderClearance"), false);
+  assert.match(pane, /tabScreenTopStyle\(insets\.top\)/);
+  assert.equal((list.match(/tabScreenTopStyle\(insets\.top\)/g) ?? []).length, 1);
+  assert.equal((detail.match(/tabScreenTopStyle\(insets\.top\)/g) ?? []).length, 1);
+  assert.match(form, /savingRef\.current/);
+  assert.match(form, /if \(savingRef\.current\) return;/);
+  assert.match(api, /One attempt\. POSTs are not idempotent/);
+  assert.equal(api.includes("retry:"), false);
+  assert.equal(api.includes(".retry("), false);
+  const hook = source("../lib/use-competitions.ts");
+  assert.match(hook, /useFocusEffect/);
+  assert.match(hook, /getWorkoutDataRevision/);
+  assert.match(hook, /mergeListResponses/);
+  assert.match(source("../lib/competitions-detail-state.ts"), /uniqueCompetitionSummaries\(\[\.\.\.open\.cancelled/);
+  assert.match(source("./competitions/list.tsx"), /section\.key\}:\$\{row\.id/);
+  const detailApi = source("../lib/competitions-detail-api.ts");
+  assert.match(detailApi, /suffix: "\/cancel"/);
+  assert.match(detailApi, /stale: true, suffix: "\/cancel"/);
+  const host = source("./competitions/competitions-pane.tsx");
+  assert.match(host, /await load\(\)/);
+  const pushedDetail = source("../app/(tabs)/community/competitions/[competitionId].tsx");
+  assert.match(pushedDetail, /setDetail\(next\)/);
+  assert.match(pushedDetail, /cancelCompetition/);
+});
+
 test("New competition reads crew role from the list payload, not a sample row", () => {
   const formScreen = source("../app/competitions/new.tsx");
   assert.match(formScreen, /listViewerRole|viewerRole/);
