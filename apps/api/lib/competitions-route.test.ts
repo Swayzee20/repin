@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 /* eslint-disable @typescript-eslint/no-floating-promises */
 
@@ -9,9 +11,52 @@ import {
   listCompetitionsQuerySchema,
 } from "@repin/validation";
 
+const routeDir = fileURLToPath(new URL("../app/api/groups/[id]/competitions", import.meta.url));
+const listRoute = readFileSync(new URL("../app/api/groups/[id]/competitions/route.ts", import.meta.url), "utf8");
+const detailRoute = readFileSync(new URL("../app/api/groups/[id]/competitions/[cid]/route.ts", import.meta.url), "utf8");
+const helper = readFileSync(new URL("./competitions-route.ts", import.meta.url), "utf8");
+const home = readFileSync(new URL("../app/api/home/route.ts", import.meta.url), "utf8");
+const dbCompetitions = readFileSync(fileURLToPath(new URL("../../../packages/db/src/competitions.ts", import.meta.url)), "utf8");
+
+function collectRoutes(dir: string, files: string[] = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) collectRoutes(path, files);
+    else if (entry.name === "route.ts") files.push(path);
+  }
+  return files;
+}
+
 test("competition route contract is exported for PR2", () => {
   assert.equal(typeof createCompetitionSchema.parse, "function");
   assert.equal(typeof listCompetitionsQuerySchema.parse, "function");
   assert.equal(isKindEnabledInP1("timed"), true);
   assert.equal(isKindEnabledInP1("race"), false);
+});
+
+test("every competitions route 404s when the flag is off and never uses 403", () => {
+  const routes = collectRoutes(routeDir);
+  assert.ok(routes.length >= 10, `expected the route table, found ${routes.length}`);
+  for (const file of routes) {
+    const source = readFileSync(file, "utf8");
+    assert.match(source, /requireApplicationUser/);
+    assert.match(source, /"Cache-Control": "no-store"/);
+    assert.match(source, /competitionNotFound|not_found/);
+    assert.equal(source.includes("status: 403"), false, file);
+    assert.equal(source.includes("BYPASSRLS"), false, file);
+  }
+  assert.match(helper, /error: "not_found"/);
+  assert.match(dbCompetitions, /COMPETITIONS_ENABLED/);
+  assert.match(dbCompetitions, /to_regclass\('public.competitions'\)/);
+  assert.match(listRoute, /listCompetitionsForMember/);
+  assert.match(listRoute, /createCompetitionForMember/);
+  assert.match(detailRoute, /getCompetitionDetailForMember/);
+});
+
+test("Home and board fields are additive and omitted when competitions are unavailable", () => {
+  assert.match(home, /getHomeCompetitionFields/);
+  assert.match(home, /\.\.\.competitionFields/);
+  assert.match(dbCompetitions, /competitionRequestCount/);
+  assert.match(dbCompetitions, /getBoardCompetitionFields/);
+  assert.equal(dbCompetitions.includes("bypassrls"), false);
 });

@@ -1,6 +1,7 @@
 import {
   countActiveMembersByGroupIds,
   getCrewBoardSummary,
+  getHomeCompetitionFields,
   getPinnedGeneralPostForMember,
   getUserWeeklyStreak,
   getUserWorkoutSnapshot,
@@ -163,6 +164,12 @@ export async function GET(request: Request) {
           communityWorkouts,
           crew,
           ...mixed,
+          ...(crew && "competitionCount" in crew
+            ? { competitionCount: crew.competitionCount }
+            : {}),
+          ...(crew && "competitionRequestCount" in crew
+            ? { competitionRequestCount: crew.competitionRequestCount }
+            : {}),
         });
       }
       return jsonNoStore(timing, {
@@ -176,7 +183,7 @@ export async function GET(request: Request) {
     if (!user) throw new Error("Application user was not provisioned");
 
     const timeZone = query.data.timeZone ?? "UTC";
-    const [goals, streak, crewHighlights] = await Promise.all([
+    const [goals, streak, crewHighlights, competitionFields] = await Promise.all([
       timing.measure("db", () => listActiveGoalSnapshotsForHome(identity.id, now)),
       timing.measure("db", () => getUserWeeklyStreak({ userId: identity.id, timeZone, now })),
       selectedGroup
@@ -190,6 +197,14 @@ export async function GET(request: Request) {
           timeZone: query.data.timeZone ?? "UTC",
         }))
         : Promise.resolve({ firstToRepInToday: null, weekly: [] } satisfies HomeCrewHighlights),
+      selectedGroup
+        ? timing.measure("db", () => getHomeCompetitionFields({
+          groupId: selectedGroup.id,
+          viewerUserId: identity.id,
+          isOwner: selectedGroup.role === "owner",
+          now,
+        }))
+        : Promise.resolve({}),
     ]);
 
     return jsonNoStore(timing, {
@@ -202,6 +217,7 @@ export async function GET(request: Request) {
       goals,
       streak,
       crewHighlights: namedCrewHighlights(crewHighlights),
+      ...competitionFields,
     });
   } catch (error) {
     if (error instanceof AuthenticationError) {

@@ -72,4 +72,39 @@ begin
   if members_forced is not true then
     raise exception 'RLS must stay forced on group_members';
   end if;
+
+  -- Competitions are crew-owned, not account-owned content. created_by must
+  -- stay nullable SET NULL so approved competitions survive account deletion.
+  if to_regclass('public.competitions') is not null then
+    declare
+      created_by_nullable text;
+      created_by_delete_rule text;
+      entries_user_delete_rule text;
+    begin
+      select is_nullable into created_by_nullable
+      from information_schema.columns
+      where table_schema = 'public'
+        and table_name = 'competitions'
+        and column_name = 'created_by';
+      if created_by_nullable is distinct from 'YES' then
+        raise exception 'competitions.created_by must be nullable';
+      end if;
+
+      select rc.delete_rule into created_by_delete_rule
+      from information_schema.referential_constraints rc
+      where rc.constraint_schema = 'public'
+        and rc.constraint_name = 'competitions_created_by_users_id_fk';
+      if created_by_delete_rule is distinct from 'SET NULL' then
+        raise exception 'competitions_created_by_users_id_fk must be ON DELETE SET NULL';
+      end if;
+
+      select rc.delete_rule into entries_user_delete_rule
+      from information_schema.referential_constraints rc
+      where rc.constraint_schema = 'public'
+        and rc.constraint_name = 'competition_entries_user_id_users_id_fk';
+      if entries_user_delete_rule is distinct from 'CASCADE' then
+        raise exception 'competition_entries_user_id_users_id_fk must be ON DELETE CASCADE';
+      end if;
+    end;
+  end if;
 end $$;

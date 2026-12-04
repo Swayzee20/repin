@@ -34,6 +34,7 @@ import {
   sql,
 } from "drizzle-orm";
 
+import { getBoardCompetitionFields } from "./competitions";
 import { getDatabase } from "./connection";
 import { listCrewMembers } from "./crew";
 import { listBlockedUsersForMember } from "./moderation";
@@ -135,7 +136,7 @@ export async function getCrewBoardSummary(input: {
 }): Promise<Omit<CommunityCrewSummary, "photoUrl"> | null> {
   const group = await requireGroupForMember({ groupId: input.groupId, userId: input.viewerUserId });
   if (!group) return null;
-  const [memberCount, posts, highlights, activityCount] = await Promise.all([
+  const [memberCount, posts, highlights, activityCount, competitionFields] = await Promise.all([
     countActiveMembers(input.groupId),
     listVisibleWorkoutPostsInWeek(input),
     listCrewHighlightsForMember(input).then((value) => value ?? {
@@ -151,6 +152,11 @@ export async function getCrewBoardSummary(input: {
       viewerUserId: input.viewerUserId,
       now: input.rangeEnd,
     }),
+    getBoardCompetitionFields({
+      groupId: input.groupId,
+      viewerUserId: input.viewerUserId,
+      now: input.rangeEnd,
+    }),
   ]);
   const activeMembers = new Set(posts.map((post) => post.userId)).size;
   return {
@@ -161,6 +167,7 @@ export async function getCrewBoardSummary(input: {
     },
     highlightCount: highlightCountOf(highlights, memberCount),
     activityCount,
+    ...competitionFields,
   };
 }
 

@@ -938,6 +938,7 @@ export interface CompetitionViewerStatus {
   canDecline: boolean;
   canWithdraw: boolean;
   canEdit: boolean;
+  canResend?: boolean;
 }
 
 export interface CompetitionSummary {
@@ -955,6 +956,8 @@ export interface CompetitionSummary {
   approvalStatus: CompetitionApprovalStatus;
   membersIn: number;
   membersTotal: number;
+  createdByUserId?: string | null;
+  createdByDisplayName?: string | null;
   viewer: CompetitionViewerStatus;
 }
 
@@ -996,7 +999,7 @@ export interface CompetitionLimits {
 
 export interface CompetitionDetail extends CompetitionSummary {
   headerStatus: string;
-  standings: CompetitionStandingRow[];
+  standings: CompetitionStandingRow[] | null;
   winners: CompetitionWinner[];
   removedFooter: CompetitionRemovedFooterRow[] | null;
   limits: CompetitionLimits;

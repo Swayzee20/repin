@@ -69,6 +69,7 @@ import {
   lockUserGoals,
   recomputeGoalsForUser,
 } from "./goals";
+import { deleteUnapprovedCompetitionsForUser } from "./competitions";
 
 export { checkDatabaseConnection, getDatabase };
 export {
@@ -1545,6 +1546,7 @@ export async function deleteUserAccount(userId: string): Promise<AccountDeletion
     // pinned_by can move to the successor. Own-post pins are left for the
     // post delete that follows.
     await reassignOrClearPinsByUser(transaction, userId);
+    await deleteUnapprovedCompetitionsForUser(transaction, userId);
     await deleteRowsOwnedByUser(transaction, userId);
     return { deletedUser: true, ...ownership };
   });
@@ -2709,6 +2711,32 @@ export {
   listVisibleWorkoutPostsInWeek,
   requireGroupForMember,
 } from "./community-revamp";
+
+export {
+  approveCompetitionForOwner,
+  cancelCompetitionForMember,
+  competitionsAvailable,
+  competitionsEnabled,
+  competitionsTablesPresent,
+  CompetitionRequestError,
+  createCompetitionForMember,
+  declineCompetitionForOwner,
+  deleteUnapprovedCompetitionsForUser,
+  explainCompetitionStandingsPlan,
+  getBoardCompetitionFields,
+  getCompetitionDetailForMember,
+  getHomeCompetitionFields,
+  joinCompetitionForMember,
+  leaveCompetitionForMember,
+  listCompetitionsForMember,
+  removeCompetitionEntryForMember,
+  resendCompetitionRequest,
+  resetCompetitionsAvailabilityCacheForTests,
+  updateCompetitionForMember,
+  withdrawCompetitionRequest,
+  withdrawCrewPendingCompetitions,
+  withdrawMemberCompetitionState,
+} from "./competitions";
 
 export {
   getUserWeeklyStreak,
