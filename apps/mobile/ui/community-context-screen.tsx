@@ -110,6 +110,7 @@ export function CommunityContextBody({
   const now = new Date();
 
   const load = useCallback(async () => {
+    if (pane === "competitions") return;
     if (!groupId || !supabase) {
       setState("error");
       return;
@@ -142,6 +143,8 @@ export function CommunityContextBody({
   useFocusEffect(useCallback(() => {
     void load();
   }, [load]));
+
+  if (pane === "competitions") return null;
 
   if (pane === "highlights") {
     return (

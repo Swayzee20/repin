@@ -3,7 +3,43 @@ import { test } from "node:test";
 
 /* eslint-disable @typescript-eslint/no-floating-promises */
 
-import { editCompetitionSchema } from "@repin/validation";
+import { competitionCountdown, editCompetitionSchema } from "@repin/validation";
+
+import {
+  allZeroDetailFixture,
+  coWinnerDetailFixture,
+  competitionDetailFixture,
+  competitionsEmptyListFixture,
+  competitionsListFixture,
+  competitionsMemberListFixture,
+  pendingOwnerDetailFixture,
+} from "./competitions-fixtures";
+import {
+  approveDisabledAtCap,
+  canShowApprove,
+  canShowCancel,
+  canShowJoin,
+  canShowRemove,
+  competitionDetailKind,
+  headerStatusLine,
+  listRowSubtitle,
+  showAllZeroNotice,
+  showCompetitionStandings,
+  showStandingsRanks,
+  showWinnerCard,
+  standingRankLabel,
+  visibleListSections,
+  winnerTitle,
+} from "./competitions-detail-state";
+import {
+  applyCompetitionFormChange,
+  competitionFormNotice,
+  competitionFormSubmitDisabled,
+  emptyCompetitionForm,
+} from "./competitions-form-state";
+
+const now = new Date("2026-11-22T15:41:00.000Z");
+const zone = "America/Chicago";
 
 test("pending edits stay open and approved edits are title-only", () => {
   const pending = editCompetitionSchema("pending");
@@ -17,4 +53,119 @@ test("pending edits stay open and approved edits are title-only", () => {
     approved.safeParse({ title: "Most miles · Dec", metric: "minutes" }).success,
     false,
   );
+});
+
+test("list subtitles cover live, starting, requests, removed, and cancelled", () => {
+  const list = competitionsListFixture();
+  const live = list.live[0];
+  assert.ok(live);
+  assert.match(listRowSubtitle(live, now, "live"), /Ends in \d+ days · you’re 3rd/);
+  const starting = list.starting[0];
+  assert.ok(starting);
+  assert.match(listRowSubtitle(starting, now, "starting"), /Starts Dec 1 · 4 of 6 members in/);
+  const request = list.requests[0];
+  assert.ok(request);
+  assert.equal(listRowSubtitle(request, now, "requests"), "From Maya · starts Dec 1");
+  const member = competitionsMemberListFixture();
+  assert.equal(listRowSubtitle(member.live[0]!, now, "live"), "Your entry was removed");
+  assert.match(listRowSubtitle(member.cancelled[0]!, now, "cancelled"), /Cancelled ·/);
+  assert.equal(listRowSubtitle(member.myRequests[0]!, now, "myRequests"), "Waiting for approval · starts Dec 1");
+});
+
+test("owner lists Requests then Live; members list Your requests", () => {
+  const owner = visibleListSections(competitionsListFixture(), "owner");
+  assert.deepEqual(owner.map((section) => section.key), ["requests", "live", "starting", "ended"]);
+  const member = visibleListSections(competitionsMemberListFixture(), "member");
+  assert.deepEqual(member.map((section) => section.key), ["myRequests", "live", "cancelled"]);
+  assert.equal(visibleListSections(competitionsEmptyListFixture(), "owner").length, 0);
+});
+
+test("countdown copy never reads 0 days", () => {
+  const today = competitionCountdown({
+    endsAt: new Date("2026-11-23T05:59:59.000Z"),
+    now,
+    timeZone: zone,
+  });
+  assert.equal(today.kind === "today" || today.kind === "one_day" || today.kind === "grace", true);
+  if (today.kind === "days") assert.notEqual(today.n, 0);
+  const live = headerStatusLine(competitionDetailFixture(), now);
+  assert.match(live, /Ends in \d+ days/);
+  assert.equal(live.includes("0 days"), false);
+});
+
+test("detail kinds hide standings until joined and keep cancel/remove server-driven", () => {
+  const live = competitionDetailFixture();
+  assert.equal(competitionDetailKind(live, now), "live_joined");
+  assert.equal(showCompetitionStandings("not_joined"), false);
+  assert.equal(showCompetitionStandings("joining_closed"), false);
+  assert.equal(showCompetitionStandings("live_joined"), true);
+  assert.equal(showStandingsRanks("starting_joined", live.standings), false);
+  const notJoined = competitionDetailFixture({
+    viewer: {
+      ...live.viewer,
+      joined: false,
+      canJoin: true,
+      canLeave: false,
+      canCancel: false,
+      canRemove: false,
+    },
+  });
+  assert.equal(competitionDetailKind(notJoined, now), "not_joined");
+  assert.equal(canShowJoin(notJoined.viewer), true);
+  assert.equal(canShowCancel(notJoined.viewer), false);
+  const owner = competitionDetailFixture({
+    viewer: { ...live.viewer, canCancel: true, canRemove: true },
+  });
+  assert.equal(canShowCancel(owner.viewer), true);
+  assert.equal(canShowRemove(owner.viewer), true);
+  const pending = pendingOwnerDetailFixture();
+  assert.equal(competitionDetailKind(pending, now), "pending_owner");
+  assert.equal(canShowApprove(pending.viewer), true);
+  assert.equal(approveDisabledAtCap({
+    ...pending,
+    limits: { ...pending.limits, openCount: 3, cap: 3 },
+  }), true);
+});
+
+test("winner card is co-winners or omitted when all zeros", () => {
+  const co = coWinnerDetailFixture();
+  assert.equal(competitionDetailKind(co, now), "frozen");
+  assert.equal(showWinnerCard("frozen", co.winners), true);
+  assert.equal(winnerTitle(co.winners), "Maya, Sam, and Alex won");
+  assert.equal(standingRankLabel(co.standings[0]!, true), "1=");
+  const zeros = allZeroDetailFixture();
+  assert.equal(showWinnerCard("frozen", zeros.winners), false);
+  assert.equal(showAllZeroNotice("frozen", zeros.winners, zeros.standings), true);
+  assert.equal(showStandingsRanks("frozen", zeros.standings), false);
+  assert.equal(headerStatusLine(zeros, now), "Results are frozen");
+  assert.equal(headerStatusLine(competitionDetailFixture({ state: "cancelled" }), now), "No winner was named");
+});
+
+test("form limit states disable submit without hiding the form", () => {
+  const draft = emptyCompetitionForm(now, zone);
+  assert.equal(draft.title.length > 0, true);
+  const retitled = applyCompetitionFormChange(draft, { metric: "workout_count" }, zone);
+  assert.equal(retitled.titleDirty, false);
+  assert.notEqual(retitled.title, draft.title);
+  assert.deepEqual(
+    competitionFormNotice({ limits: { nextRequestAllowedDay: null, openCount: 0, pendingCount: 1 }, ownerFirstName: "Josue", role: "member" }),
+    { kind: "pending" },
+  );
+  assert.equal(competitionFormSubmitDisabled({
+    limits: { nextRequestAllowedDay: null, openCount: 0, pendingCount: 1 },
+    role: "member",
+  }), true);
+  assert.equal(competitionFormSubmitDisabled({
+    limits: { nextRequestAllowedDay: "Monday", openCount: 0, pendingCount: 0 },
+    role: "member",
+  }), true);
+  assert.equal(competitionFormSubmitDisabled({
+    limits: { nextRequestAllowedDay: null, openCount: 3, pendingCount: 0 },
+    role: "owner",
+  }), true);
+  assert.equal(competitionFormNotice({
+    limits: { nextRequestAllowedDay: null, openCount: 3, pendingCount: 0 },
+    ownerFirstName: "Josue",
+    role: "owner",
+  }).kind, "cap");
 });

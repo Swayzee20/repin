@@ -62,6 +62,8 @@ export default function TabRootStack() {
       </Stack.Screen>
       <Stack.Screen name="highlights" options={{ headerShown: chrome.headerShown, title: "Highlights" }} />
       <Stack.Screen name="activity" options={{ headerShown: chrome.headerShown, title: "Activity" }} />
+      <Stack.Screen name="competitions/index" options={{ headerShown: chrome.headerShown, title: "Competitions" }} />
+      <Stack.Screen name="competitions/[competitionId]" options={{ headerShown: chrome.headerShown, title: "Competition" }} />
     </Stack>
   );
 }

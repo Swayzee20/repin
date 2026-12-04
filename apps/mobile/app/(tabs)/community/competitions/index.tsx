@@ -1,0 +1,116 @@
+import { competitionsCopy } from "@repin/validation";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect } from "react";
+import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { communityContextOpensPushed } from "../../../../lib/community-revamp-layout";
+import { readCommunityPostParam } from "../../../../lib/community-selection";
+import {
+  competitionsCommunityParams,
+  competitionsDetailHref,
+  competitionsNewHref,
+} from "../../../../lib/competitions-routes";
+import { useCompetitionsList } from "../../../../lib/use-competitions";
+import { CompetitionsList } from "../../../../ui/competitions/list";
+import { keyboardScrollProps } from "../../../../ui/keyboard";
+import { tabScreenTopStyle, useLayoutMode, WideColumn } from "../../../../ui/layout";
+import { useMainTabs } from "../../../../ui/main-tabs-context";
+import { RoundIconButton } from "../../../../ui/primitives";
+import {
+  pushedHeaderScreenOptions,
+  pushedNativeHeaderEnabled,
+  pushedShowsRoundBack,
+} from "../../../../ui/pushed-header";
+import { colors, spacing, type } from "../../../../ui/theme";
+
+export default function CompetitionsListRoute() {
+  const router = useRouter();
+  const { mode } = useLayoutMode();
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{
+    groupId?: string | string[];
+    section?: string | string[];
+  }>();
+  const { selectedGroupId } = useMainTabs();
+  const groupId = readCommunityPostParam(params.groupId) ?? selectedGroupId;
+  const section = readCommunityPostParam(params.section);
+  const nativeHeader = pushedNativeHeaderEnabled(Platform.OS);
+  const { list, load, staleAt, state } = useCompetitionsList(groupId);
+  const now = new Date();
+
+  useEffect(() => {
+    if (communityContextOpensPushed(mode)) return;
+    router.replace({
+      pathname: "/community",
+      params: competitionsCommunityParams({
+        groupId: groupId ?? "",
+        section,
+      }),
+    });
+  }, [groupId, mode, router, section]);
+
+  if (!communityContextOpensPushed(mode)) return null;
+
+  return (
+    <>
+      {nativeHeader ? (
+        <Stack.Screen
+          options={{
+            ...pushedHeaderScreenOptions(),
+            headerTitle: competitionsCopy["LST-01"],
+            title: competitionsCopy["LST-01"],
+          }}
+        />
+      ) : null}
+      <View style={[styles.root, tabScreenTopStyle(insets.top)]}>
+        <SafeAreaView edges={["left", "right", "bottom"]} style={styles.flex}>
+          <WideColumn fill>
+            <View style={styles.header}>
+              {pushedShowsRoundBack(Platform.OS) ? (
+                <RoundIconButton
+                  accessibilityLabel={competitionsCopy["VO-N02"]}
+                  kind="back"
+                  onPress={() => router.back()}
+                />
+              ) : null}
+              {pushedShowsRoundBack(Platform.OS) || !nativeHeader ? (
+                <Text style={styles.title}>{competitionsCopy["LST-01"]}</Text>
+              ) : null}
+            </View>
+            <ScrollView {...keyboardScrollProps(Platform.OS)} contentContainerStyle={styles.scroll} style={styles.flex}>
+              <CompetitionsList
+                list={list}
+                now={now}
+                onNew={() => router.push(competitionsNewHref({ groupId: groupId ?? "" }))}
+                onOpen={(row) => {
+                  if (!groupId) return;
+                  router.push(competitionsDetailHref({ competitionId: row.id, groupId }));
+                }}
+                onRetry={() => void load()}
+                ownerFirstName="Josue"
+                selectedId={null}
+                staleAt={staleAt}
+                state={state}
+              />
+            </ScrollView>
+          </WideColumn>
+        </SafeAreaView>
+      </View>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { backgroundColor: colors.background, flex: 1 },
+  flex: { flex: 1 },
+  header: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.sm,
+    paddingBottom: spacing.sm,
+    paddingHorizontal: spacing.xl,
+  },
+  title: { color: colors.ink, flex: 1, ...type.screenTitle },
+  scroll: { paddingBottom: spacing.xxl, paddingHorizontal: spacing.xl },
+});

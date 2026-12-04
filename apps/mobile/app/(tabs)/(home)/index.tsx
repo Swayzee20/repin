@@ -173,6 +173,7 @@ export default function HomeScreen() {
       }).length > 0;
       const snapshot: LastKnownLayout = {
         activityRowCount: body.communityWorkouts.length,
+        competitionsShown: previous?.competitionsShown ?? false,
         crewName,
         firstName: firstName || null,
         highlightsShown: shownHighlights,

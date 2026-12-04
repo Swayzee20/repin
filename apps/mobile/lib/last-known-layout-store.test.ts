@@ -19,6 +19,7 @@ test("last-known layout keys are per user and parse rejects junk", () => {
   assert.notEqual(lastKnownLayoutKey("user-ada"), lastKnownLayoutKey("user-maya"));
   assert.deepEqual(emptyLastKnownLayout(), {
     activityRowCount: 1,
+    competitionsShown: false,
     crewName: null,
     firstName: null,
     highlightsShown: false,
@@ -28,12 +29,14 @@ test("last-known layout keys are per user and parse rejects junk", () => {
   assert.equal(parseLastKnownLayout("{"), null);
   assert.deepEqual(parseLastKnownLayout(JSON.stringify({
     activityRowCount: 3,
+    competitionsShown: true,
     crewName: "Morning Crew",
     firstName: "Josue",
     highlightsShown: true,
     pinnedPostShown: true,
   })), {
     activityRowCount: 3,
+    competitionsShown: true,
     crewName: "Morning Crew",
     firstName: "Josue",
     highlightsShown: true,
