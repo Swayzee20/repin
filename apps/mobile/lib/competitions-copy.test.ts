@@ -3,7 +3,26 @@ import { test } from "node:test";
 
 /* eslint-disable @typescript-eslint/no-floating-promises */
 
-import { competitionErrorMessages } from "@repin/validation";
+import {
+  COMPETITION_OWNER_FALLBACK,
+  competitionCreatorFirstName,
+  competitionErrorMessages,
+  competitionOwnerFirstName,
+  competitionsCopy,
+  competitionsCopyFamilyIds,
+  competitionsCopyStrings,
+  competitionsRequestChipLabel,
+  competitionsRowAccessibility,
+  competitionsRowTitle,
+  emptyCompetitionsBody,
+  requestSentToast,
+} from "@repin/validation";
+
+function assertNoGroup(label: string, value: unknown) {
+  for (const text of competitionsCopyStrings(value)) {
+    assert.equal(/\bgroups?\b/i.test(text), false, `${label}: ${text}`);
+  }
+}
 
 test("competition error copy says crew, never group", () => {
   const messages = Object.values(competitionErrorMessages);
@@ -15,4 +34,30 @@ test("competition error copy says crew, never group", () => {
     messages.some((message) => message.toLowerCase().includes("crew")),
     true,
   );
+});
+
+test("COM/LST/FRM/ST copy ids are present and never say group", () => {
+  for (const id of competitionsCopyFamilyIds) {
+    assert.equal(id in competitionsCopy, true, id);
+  }
+  assertNoGroup("competitionsCopy", competitionsCopy);
+  assert.equal(competitionsRowTitle(2), "Competitions · 2");
+  assert.equal(competitionsRequestChipLabel(1), "1 request");
+  assert.equal(competitionsRequestChipLabel(3), "3 requests");
+  assert.match(competitionsRowAccessibility(2, 1), /1 request/);
+  assert.equal(competitionsCopy["TST-06"], "Competition created");
+  assert.equal(competitionsCopy["TST-07"], "Request sent to {owner}");
+});
+
+test("owner copy uses the payload first name or a generic fallback", () => {
+  assert.equal(COMPETITION_OWNER_FALLBACK, "the owner");
+  assert.equal(competitionOwnerFirstName("Josue Flores"), "Josue");
+  assert.equal(competitionOwnerFirstName("  Maya L. "), "Maya");
+  assert.equal(competitionOwnerFirstName(null), "the owner");
+  assert.equal(competitionOwnerFirstName(undefined), "the owner");
+  assert.equal(competitionOwnerFirstName(""), "the owner");
+  assert.equal(competitionCreatorFirstName("Maya L."), "Maya");
+  assert.equal(competitionCreatorFirstName(null), "Member");
+  assert.equal(requestSentToast("the owner"), "Request sent to the owner");
+  assert.match(emptyCompetitionsBody("member", "the owner"), /the owner/);
 });

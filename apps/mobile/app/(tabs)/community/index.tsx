@@ -88,6 +88,7 @@ import { CommunityDayDivider } from "../../../ui/community-day-divider";
 import { CommunityContextBody } from "../../../ui/community-context-screen";
 import {
   CommunityBoardHeader,
+  CommunityCompetitionsRow,
   CommunityErrorCard,
   CommunityLoadingSkeleton,
   CommunityScreenTitle,
@@ -101,6 +102,7 @@ import { GeneralPostDetailView } from "../../../ui/general-post-detail";
 import { prCopy } from "../../../ui/pr-copy";
 import { PrUndoToast } from "../../../ui/pr-undo-toast";
 import { Dialog } from "../../../ui/dialog";
+import { CompetitionsCommunityHost } from "../../../ui/competitions/competitions-pane";
 import { tabScreenTopStyle, TwoPane, useLayoutMode, WideColumn } from "../../../ui/layout";
 import { MenuItem } from "../../../ui/menu";
 import { CheckInEmptyContent } from "../../../ui/check-in-empty-content";
@@ -119,11 +121,19 @@ const layoutPreviewViewerUserId = "user-jordan";
 export default function CommunityTabScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ groupId?: string | string[]; pane?: string | string[]; post?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    competitionId?: string | string[];
+    groupId?: string | string[];
+    pane?: string | string[];
+    post?: string | string[];
+    section?: string | string[];
+  }>();
   const postParam = readCommunityPostParam(params.post);
   const groupParam = readCommunityPostParam(params.groupId);
   const paneRaw = readCommunityPostParam(params.pane);
   const paneParam = isCommunityContextPane(paneRaw) ? paneRaw : null;
+  const competitionIdParam = readCommunityPostParam(params.competitionId);
+  const sectionParam = readCommunityPostParam(params.section);
   const { mode } = useLayoutMode();
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const compactScroll = useScrollAnchor(`${mode}:${windowWidth}:${windowHeight}`, communityFeedAnchorKey);
@@ -238,6 +248,7 @@ export default function CommunityTabScreen() {
       const previous = await readLastKnownLayout(auth.session.user.id);
       const snapshot: LastKnownLayout = {
         activityRowCount: body.crew?.activityCount ?? 0,
+        competitionsShown: body.crew?.competitionCount != null || body.competitionCount != null,
         crewName: selected?.name ?? null,
         firstName: previous?.firstName ?? null,
         highlightsShown: (body.crew?.highlightCount ?? 0) > 0,
@@ -500,10 +511,24 @@ export default function CommunityTabScreen() {
     const previous = previousLayoutMode.current;
     previousLayoutMode.current = mode;
     if (previous === "twoPane" && communityContextOpensPushed(mode) && paneParam) {
-      router.push(communityContextRoute(paneParam));
-      router.setParams({ pane: "" });
+      if (paneParam === "competitions") {
+        if (competitionIdParam) {
+          router.push(`/community/competitions/${competitionIdParam}${selectedGroup ? `?groupId=${selectedGroup.id}` : ""}`);
+        } else {
+          router.push({
+            pathname: communityContextRoute("competitions"),
+            params: {
+              groupId: selectedGroup?.id ?? "",
+              ...(sectionParam === "requests" ? { section: "requests" } : {}),
+            },
+          });
+        }
+      } else {
+        router.push(communityContextRoute(paneParam));
+      }
+      router.setParams({ pane: "", competitionId: "", section: "" });
     }
-  }, [mode, paneParam, router]);
+  }, [competitionIdParam, mode, paneParam, router, sectionParam, selectedGroup]);
 
 
   const openWorkoutDetail = useCallback((workout: WorkoutFeedItem) => {
@@ -548,11 +573,18 @@ export default function CommunityTabScreen() {
     setGeneralDetail(null);
     setExplicitOverride(null);
     if (communityContextOpensPushed(mode)) {
+      if (pane === "competitions" && selectedGroup) {
+        router.push({
+          pathname: communityContextRoute(pane),
+          params: { groupId: selectedGroup.id },
+        });
+        return;
+      }
       router.push(communityContextRoute(pane));
       return;
     }
-    router.setParams({ pane, post: "" });
-  }, [mode, router]);
+    router.setParams({ pane, post: "", competitionId: "", section: "" });
+  }, [mode, router, selectedGroup]);
 
   const openWhoReacted = useCallback((input: {
     focus: CommunityReactionType;
@@ -825,7 +857,16 @@ export default function CommunityTabScreen() {
       highlightCount={board?.crew?.highlightCount ?? 0}
       onOpenActivity={() => openContextPane("activity")}
       onOpenHighlights={() => openContextPane("highlights")}
-      selected={mode === "twoPane" ? paneParam : null}
+      selected={mode === "twoPane" && (paneParam === "highlights" || paneParam === "activity") ? paneParam : null}
+    />
+  ) : null;
+  const competitionsCount = board?.crew?.competitionCount ?? board?.competitionCount;
+  const competitionsRow = selectedGroup && competitionsCount != null ? (
+    <CommunityCompetitionsRow
+      count={competitionsCount}
+      onPress={() => openContextPane("competitions")}
+      requestCount={board?.crew?.competitionRequestCount ?? board?.competitionRequestCount}
+      selected={mode === "twoPane" && paneParam === "competitions"}
     />
   ) : null;
 
@@ -861,6 +902,17 @@ export default function CommunityTabScreen() {
   const openSessionId = selection.kind === "none" ? null : selection.sessionId;
   const viewerUserId = layoutPreview ? layoutPreviewViewerUserId : loadedUserId.current;
 
+  if (mode === "twoPane" && selectedGroup && paneParam === "competitions") {
+    return (
+      <CompetitionsCommunityHost
+        competitionId={competitionIdParam}
+        groupId={selectedGroup.id}
+        onBack={() => router.setParams({ competitionId: "", pane: "", post: "", section: "" })}
+        section={sectionParam}
+      />
+    );
+  }
+
   if (mode === "twoPane" && selectedGroup) {
     return (
       <View style={[styles.safeArea, tabScreenTopStyle(insets.top)]}>
@@ -876,6 +928,7 @@ export default function CommunityTabScreen() {
                 <ScrollAnchor id="community-header">
                   <CommunityBoardHeader
                     compact={communityHeaderIsCompact(mode)}
+                    competitionsRow={competitionsRow}
                     entryRow={entryRows}
                     memberCount={board?.crew?.memberCount ?? selectedGroup.memberCount ?? 1}
                     newPostGap={newPostGap}
@@ -1215,6 +1268,7 @@ export default function CommunityTabScreen() {
             <ScrollAnchor id="community-header">
               <CommunityBoardHeader
                 compact={communityHeaderIsCompact(mode)}
+                competitionsRow={competitionsRow}
                 entryRow={entryRows}
                 memberCount={board?.crew?.memberCount ?? selectedGroup.memberCount ?? 1}
                 newPostGap={newPostGap}
@@ -1737,6 +1791,8 @@ function layoutPreviewCommunity(): CommunityData {
     communityWorkouts,
     crew: {
       activityCount: 2,
+      competitionCount: 2,
+      competitionRequestCount: 1,
       highlightCount: 4,
       memberCount: 6,
       photoUrl: null,

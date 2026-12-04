@@ -119,8 +119,10 @@ test("Progress is gone from Community UI; /community/progress and pane=progress 
   assert.equal(isCommunityContextPane("progress"), false);
   assert.equal(isCommunityContextPane("highlights"), true);
   assert.equal(isCommunityContextPane("activity"), true);
+  assert.equal(isCommunityContextPane("competitions"), true);
   assert.equal(communityContextRoute("highlights"), "/community/highlights");
   assert.equal(communityContextRoute("activity"), "/community/activity");
+  assert.equal(communityContextRoute("competitions"), "/community/competitions");
 
   assert.match(community, /const paneParam = isCommunityContextPane\(paneRaw\) \? paneRaw : null/);
   assert.equal(community.includes("openContextPane(\"progress\")"), false);

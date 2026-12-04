@@ -116,6 +116,7 @@ function RootStack() {
       <Stack.Screen name="groups/[id]/workouts/[sessionId]/edit" options={{ ...formModalOptions, presentation }} />
       <Stack.Screen name="goals/new" options={{ ...formModalOptions, presentation }} />
       <Stack.Screen name="goals/[id]/edit" options={{ ...formModalOptions, presentation }} />
+      <Stack.Screen name="competitions/new" options={{ ...formModalOptions, presentation }} />
     </Stack>
   );
 }

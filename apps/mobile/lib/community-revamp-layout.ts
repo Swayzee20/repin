@@ -1,9 +1,9 @@
 import type { LayoutMode } from "../ui/layout-math";
 
-export type CommunityContextPane = "highlights" | "activity";
+export type CommunityContextPane = "highlights" | "activity" | "competitions";
 
 export function isCommunityContextPane(value: string | null | undefined): value is CommunityContextPane {
-  return value === "highlights" || value === "activity";
+  return value === "highlights" || value === "activity" || value === "competitions";
 }
 
 export function communityHeaderIsCompact(mode: LayoutMode) {
@@ -24,6 +24,7 @@ export function communitySwitcherInBoardPane(mode: LayoutMode) {
 
 export function communityContextRoute(pane: CommunityContextPane) {
   if (pane === "highlights") return "/community/highlights";
+  if (pane === "competitions") return "/community/competitions";
   return "/community/activity";
 }
 
