@@ -557,6 +557,7 @@ test("competitions preflight allows a postgres-like BYPASSRLS owner and rejects 
       sqlFile,
       /Table owner of % has BYPASSRLS; do not grant BYPASSRLS/,
     );
+    assert.doesNotMatch(sqlFile, /\$preflight\$|\$api_grants\$/);
     const preflight = extractCompetitionsPreflight(sqlFile);
 
     await dropHostedOwnerRole(client, hostedOwner);
@@ -719,11 +720,12 @@ async function dropHostedOwnerRole(client, roleName) {
 }
 
 function extractCompetitionsPreflight(sqlFile) {
-  const start = sqlFile.indexOf("do $preflight$");
-  const endMarker = "end $preflight$;";
-  const end = sqlFile.indexOf(endMarker);
+  const start = sqlFile.indexOf("do $$");
+  const endMarker = "end $$;";
+  const end = sqlFile.indexOf(endMarker, start);
   assert.ok(start >= 0 && end > start, "competitions preflight block");
   const preflight = sqlFile.slice(start, end + endMarker.length);
+  assert.match(preflight, /^do \$\$/);
   assert.match(preflight, /pg_catalog\.pg_has_role\('anon', owner\.oid, 'MEMBER'\)/);
   assert.match(preflight, /pg_catalog\.pg_has_role\('authenticated', owner\.oid, 'MEMBER'\)/);
   return preflight;

@@ -106,7 +106,9 @@ use B when `db:migrate` hides it.
 ## 2. Apply RLS
 
 Paste `supabase/migrations/20261204000000_competitions.sql` in the
-SQL editor. It:
+SQL editor. Every `DO` block in this file uses plain `$$` (not named tags
+like `$preflight$` or `$api_grants$`): the Supabase SQL editor's statement
+splitter breaks on those named tags. It:
 
 - preflights `auth.uid()`, `anon` / `authenticated`, the 0024 tables and
   columns, crew helpers, the existing privileged API role, and that the
