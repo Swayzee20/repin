@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
+import { groupedRowClipStyle, type GroupedRowClip } from "./community-feed-layout";
 import { pressableFocused, webFocusRing } from "./focus-ring";
 import { Chevron, Icon } from "./icons";
 import {
@@ -148,6 +149,7 @@ export function SegmentedControl<T extends string>({
 export function ListRow({
   accessibilityLabel: accessibilityLabelOverride,
   detail,
+  groupedClip,
   label,
   leading,
   onPress,
@@ -155,6 +157,7 @@ export function ListRow({
 }: {
   accessibilityLabel?: string;
   detail?: string;
+  groupedClip?: GroupedRowClip;
   label: string;
   leading?: ReactNode;
   onPress: () => void;
@@ -169,6 +172,7 @@ export function ListRow({
       onPress={onPress}
       style={(state) => [
         styles.listRow,
+        groupedClip ? groupedRowClipStyle(groupedClip) : null,
         state.pressed && styles.listRowPressed,
         webFocusRing(pressableFocused(state)),
       ]}

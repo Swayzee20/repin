@@ -532,6 +532,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     flexDirection: "row",
     minHeight: size.hit,
+    overflow: "hidden",
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
