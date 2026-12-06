@@ -53,9 +53,9 @@ export const stroke = {
 } as const;
 
 export const type = {
-  screenTitle: { fontSize: 26, letterSpacing: -0.52, lineHeight: 33 },
-  title: { fontSize: 22, letterSpacing: -0.44, lineHeight: 29 },
-  heading: { fontSize: 19, letterSpacing: -0.38, lineHeight: 25 },
+  screenTitle: { fontSize: 29, letterSpacing: 0, lineHeight: 33 },
+  title: { fontSize: 24, letterSpacing: 0, lineHeight: 29 },
+  heading: { fontSize: 21, letterSpacing: 0, lineHeight: 25 },
   section: { fontSize: 17, lineHeight: 23 },
   body: { fontSize: 16, lineHeight: 23 },
   bodySmall: { fontSize: 14, lineHeight: 20 },

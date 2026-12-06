@@ -23,7 +23,7 @@ import {
 } from "../lib/workout-detail-format";
 import { Card, formatWorkoutType } from "./components";
 import { StatusChip, StatusChipRow } from "./status-chips";
-import { colors, fonts, spacing, type } from "./theme";
+import { colors, fonts, spacing, tabularNums, type } from "./theme";
 
 export function PersonalWorkoutDetailContent({
   timeZone,
@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
   },
   divided: { borderTopColor: colors.border, borderTopWidth: 1 },
   metricLabel: { color: colors.muted, ...type.label },
-  metricValue: { color: colors.ink, flex: 1, textAlign: "right", ...type.body, fontFamily: fonts.semibold },
+  metricValue: { color: colors.ink, flex: 1, textAlign: "right", ...type.body, fontFamily: fonts.semibold, ...tabularNums },
   helper: { color: colors.muted, ...type.bodySmall },
   intervalRow: { gap: spacing.xs, paddingVertical: spacing.sm },
   recovery: { color: colors.muted, ...type.bodySmall },

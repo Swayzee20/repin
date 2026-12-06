@@ -303,7 +303,7 @@ test("multi-exercise strength previews use D-3 NxR, mixed set counts, and +N mor
 
 test("selected and tonal strength labels stay on brandPressed", () => {
   assert.equal(colors.brandPressed, "#9E3500");
-  assert.equal(fonts.extrabold, "Nunito_800ExtraBold");
+  assert.equal(fonts.bold, "Barlow_700Bold");
   assert.equal(type.label.fontSize, 13);
   assert.equal(lastTimeUseBorder, colors.boardBorder);
   assert.equal(colors.boardBorder, "#F6E3D6");

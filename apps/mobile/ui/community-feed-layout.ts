@@ -1,4 +1,4 @@
-import { colors, fonts, type } from "./theme";
+import { androidFixedText, colors, fonts, type } from "./theme";
 
 /** Existing unfolded selected ring. Stays a 2 pt inset, not the own-post marker. */
 export const selectedCardInsetWidth = 2;
@@ -99,6 +99,7 @@ export function kindFeedChipTextStyle() {
     fontFamily: fonts.semibold,
     fontSize: type.micro.fontSize,
     lineHeight: type.micro.lineHeight,
+    ...androidFixedText,
   };
 }
 
@@ -106,6 +107,7 @@ export function feedChipTextStyle() {
   return {
     color: colors.brandPressed,
     ...type.micro,
+    ...androidFixedText,
   };
 }
 
@@ -122,6 +124,7 @@ export function ownPostYouTagTextStyle() {
   return {
     color: colors.brandPressed,
     ...type.micro,
+    ...androidFixedText,
   };
 }
 

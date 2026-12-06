@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
   stack: { gap: spacing.md },
   eyebrow: {
     color: colors.brandPressed,
-    fontFamily: fonts.extrabold,
+    fontFamily: fonts.bold,
     fontSize: type.calendarWeekday.fontSize,
     lineHeight: type.calendarWeekday.lineHeight,
     marginBottom: spacing.sm,

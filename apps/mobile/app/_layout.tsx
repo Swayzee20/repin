@@ -1,12 +1,11 @@
-import { Fredoka_700Bold } from "@expo-google-fonts/fredoka";
+import { BarlowCondensed_700Bold } from "@expo-google-fonts/barlow-condensed";
 import {
-  Nunito_400Regular,
-  Nunito_500Medium,
-  Nunito_600SemiBold,
-  Nunito_700Bold,
-  Nunito_800ExtraBold,
+  Barlow_400Regular,
+  Barlow_500Medium,
+  Barlow_600SemiBold,
+  Barlow_700Bold,
   useFonts,
-} from "@expo-google-fonts/nunito";
+} from "@expo-google-fonts/barlow";
 import { Redirect, Stack, useGlobalSearchParams, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -35,12 +34,11 @@ const fontGateMs = 2_500;
 
 function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    Fredoka_700Bold,
-    Nunito_400Regular,
-    Nunito_500Medium,
-    Nunito_600SemiBold,
-    Nunito_700Bold,
-    Nunito_800ExtraBold,
+    BarlowCondensed_700Bold,
+    Barlow_400Regular,
+    Barlow_500Medium,
+    Barlow_600SemiBold,
+    Barlow_700Bold,
   });
   const [fontGateOpen, setFontGateOpen] = useState(false);
   const showApp = fontsLoaded || Boolean(fontError) || fontGateOpen;

@@ -73,7 +73,7 @@ import { scheduleKeyboardAccessoryReset, setKeyboardAccessory } from "./keyboard
 import { keyboardScrollProps, multilineAccessoryProps } from "./keyboard";
 import { TwoPane, useLayoutMode, WideColumn } from "./layout";
 import { CardReactionBar } from "./card-reaction-bar";
-import { colors, fonts, radii, size, spacing, type } from "./theme";
+import { colors, fonts, radii, size, spacing, tabularNums, type } from "./theme";
 import { PhotoViewer } from "./photo-viewer";
 import { ScrollAnchor, ScrollAnchorProvider, useScrollAnchor } from "./scroll-anchor";
 import { WorkoutPhoto } from "./workout-photo";
@@ -1427,7 +1427,7 @@ const styles = StyleSheet.create({
   metricRow: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", minHeight: size.primary, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   metricLabel: { color: colors.muted, ...type.bodySmall },
   modalResultLabel: { color: colors.inkSoft },
-  metricValue: { color: colors.ink, fontFamily: fonts.semibold, fontSize: type.section.fontSize },
+  metricValue: { color: colors.ink, fontFamily: fonts.semibold, fontSize: type.section.fontSize, ...tabularNums },
   dividedRow: { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
   modalDividedRow: { borderTopColor: colors.borderStrong },
   intervalCard: { marginTop: spacing.md, padding: spacing.lg },

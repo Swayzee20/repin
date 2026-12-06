@@ -12,7 +12,7 @@ import { Card } from "../components";
 import { pressableFocused, webFocusRing } from "../focus-ring";
 import { Icon } from "../icons";
 import { OwnPostYouTag } from "../own-post-you-tag";
-import { colors, fonts, radii, size, spacing, type } from "../theme";
+import { androidFixedText, colors, fonts, radii, size, spacing, tabularNums, type } from "../theme";
 
 export function StandingsCard({
   detail,
@@ -151,6 +151,8 @@ const styles = StyleSheet.create({
     fontSize: type.bodySmall.fontSize,
     lineHeight: type.bodySmall.lineHeight,
     minWidth: spacing.xxl,
+    ...androidFixedText,
+    ...tabularNums,
   },
   avatar: {
     alignItems: "center",
@@ -172,12 +174,15 @@ const styles = StyleSheet.create({
     fontSize: type.bodySmall.fontSize,
     lineHeight: type.bodySmall.lineHeight,
     minWidth: 0,
+    ...androidFixedText,
   },
   value: {
     color: colors.ink,
     fontFamily: fonts.medium,
     fontSize: type.bodySmall.fontSize,
     lineHeight: type.bodySmall.lineHeight,
+    ...androidFixedText,
+    ...tabularNums,
   },
   more: {
     alignItems: "center",
@@ -207,7 +212,7 @@ const styles = StyleSheet.create({
   },
   removedEyebrow: {
     color: colors.brandPressed,
-    fontFamily: fonts.extrabold,
+    fontFamily: fonts.bold,
     fontSize: type.calendarWeekday.fontSize,
     lineHeight: type.calendarWeekday.lineHeight,
     paddingHorizontal: spacing.md,
@@ -230,5 +235,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: type.micro.fontSize,
     lineHeight: type.micro.lineHeight,
+    ...tabularNums,
   },
 });

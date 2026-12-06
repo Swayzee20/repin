@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
   monthLabel: {
     color: colors.ink,
     flex: 1,
-    fontFamily: fonts.extrabold,
+    fontFamily: fonts.bold,
     fontSize: type.section.fontSize,
     lineHeight: type.section.lineHeight,
   },
@@ -200,5 +200,5 @@ const styles = StyleSheet.create({
     lineHeight: type.cardTitle.lineHeight,
     textAlign: "center",
   },
-  dayEmphasis: { fontFamily: fonts.extrabold },
+  dayEmphasis: { fontFamily: fonts.bold },
 });

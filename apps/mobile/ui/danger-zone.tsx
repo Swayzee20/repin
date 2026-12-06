@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
   deletionList: { color: colors.inkSoft, ...type.bodySmall },
   handoverHeading: {
     color: colors.brandPressed,
-    fontFamily: fonts.extrabold,
+    fontFamily: fonts.bold,
     fontSize: type.label.fontSize,
     lineHeight: type.label.lineHeight,
     marginBottom: spacing.sm,

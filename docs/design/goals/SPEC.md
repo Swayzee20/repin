@@ -66,7 +66,7 @@ Total-weight volume · manual completion of volume goals in v1 · notifications 
 | danger | #B42318 | Delete confirm; duration validation; share error. Not used for unshare (Undo toast). |
 | disabledFill / disabledText | existing tokens | Reopen at the 5-goal cap |
 
-Type: Fredoka headings; Nunito body. X top-left on modals/sheets (D7). ≥44 pt targets. Phone 390 wide; (+) in the top bar. Duo folded 466×678, unfolded 951×669, strip on the right; (+) strip only, never also in the header. Side strip, back button, and top-left X stay as locked. Undo toast stays **inside the content pane** in Split View (the #57 fix).
+Type: Barlow Condensed headings; Barlow body. X top-left on modals/sheets (D7). ≥44 pt targets. Phone 390 wide; (+) in the top bar. Duo folded 466×678, unfolded 951×669, strip on the right; (+) strip only, never also in the header. Side strip, back button, and top-left X stay as locked. Undo toast stays **inside the content pane** in Split View (the #57 fix).
 
 ### Goal badge (J10, locked)
 - Fill `surface` (#FFFFFF), **2 pt `brand` outline**, text `brandPressed`, height 20, radius 9, 11 Bold, label **`Goal`**.

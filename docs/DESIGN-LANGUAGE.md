@@ -1,8 +1,8 @@
 # repin design language: Direction A, evolved
 
-> **FINAL — approved by Josue Oct 31, 2026. This is the reference for all future work.**
+> **FINAL — approved by Josue Oct 31, 2026; typeface change to Sideline approved by Josue Dec 6, 2026, 1:44 PM CT.** Dev build spec: `/workspace/design-pass/fonts/SPEC.md`.
 > Repo: `Swayzee20/repin`. Read remotely only at main `1c21812c22` and PR #10 head `0d795aec55` (branch `cursor/safe-reserved-regions-989c`). No code was changed.
-> Boards (FINAL): `docs/design/00-overview.png` … `docs/design/12-design-language-board.png`.
+> Boards (FINAL): `/workspace/design-pass/mockups/00-overview.png` … `12-design-language-board.png`.
 > The proposal is archived as `DESIGN-LANGUAGE.proposed.md` and `mockups/_proposed/`.
 > All paths below are under `apps/mobile/` unless stated otherwise.
 
@@ -17,7 +17,8 @@
 | D5 | Third tab label **"Profile"** (was "Me") | `app/(tabs)/_layout.tsx` and `_layout.web.tsx`. |
 | D6 | **Merge the duplicate colour names; drop radii 9 and 18** | §2.1 and §2.3 mappings. |
 | D7 | **X close top-left everywhere** (Oct 31, 2026, approved by Josue) | Every modal and sheet (form modals, (+) chooser, pickers) puts its 44pt X top-left, with or without the strip. Replaces "X at the top of the strip" (§3, §5.2, §8, §9). Oct 31, 2026: includes the photo viewer (row 11, §5 fix 3). |
-| D8 | Selected option-tile labels, tonal button labels, segmented selected text, and calendar today-while-pressed #9E3500 app-wide (Nov 2, 2026, approved by Josue; tonal, segmented, and calendar extensions approved by Josue Nov 2, 2026) | Every selected `ChoiceTile` label and every tonal button label uses `brandPressed` #9E3500 on brandTint (6.40:1, passes AA; brand was 4.43:1). ChoiceTile background, 2pt brand border and check are unchanged; tonal fill stays brandTint (§3). Selected `SegmentedControl` text is `brandPressed` on the `selection` thumb (5.75:1; brand was 3.98:1). Calendar “today” while pressed uses `brandPressed` text on `selection` (5.75:1); the ring stays brand, and resting today stays brand text on surface (4.90:1). |
+| D8 | Selected option-tile labels, tonal button labels, segmented selected text and calendar "today" pressed text #9E3500 app-wide (Nov 2, 2026, approved by Josue; tonal extension approved by Josue Nov 2, 2026; segmented + calendar-today extension approved by Josue Nov 2, 2026) | Every selected `ChoiceTile` label and every tonal button label uses `brandPressed` #9E3500 on brandTint (6.40:1, passes AA; brand was 4.43:1). The SegmentedControl selected label uses `brandPressed` on the `selection` thumb (5.75:1; brand was 3.98:1). The calendar "today" date uses `brandPressed` while pressed on `selection` (5.75:1; brand was 3.98:1) and stays brand at rest on surface (4.90:1). ChoiceTile background, 2pt brand border and check are unchanged; tonal fill stays brandTint; today ring stays brand (§3). |
+| D9 | **Typeface change: Sideline** (Dec 6, 2026, 1:44 PM CT, approved by Josue) | Display is Barlow Condensed 700; body is Barlow 400 / 500 / 600 / 700. Display sizes bump ~10% (32→35, 26→29, 22→24, 19→21, ring label 13→14); line heights unchanged. Every ExtraBold (800) use maps to Bold 700; no 800 weight is shipped. Tabular numerals on standings, stats and the ring. Spec: `/workspace/design-pass/fonts/SPEC.md`. |
 | — | Locked, unchanged: the strip tab pill (Home / Community / Profile) and the round orange (+) | Every token below is derived from them. |
 
 ## 2. Final tokens (`ui/theme.ts`)
@@ -40,7 +41,6 @@
 | ink / inkSoft / muted / subtle | #2B211C / #4A3B33 / #6B5B52 / #7A6A61 | `subtle` never for "Optional" or helper text |
 | border / borderStrong | #F0E4DA / #E3D5CB | card / input |
 | boardBorder | #F6E3D6 | kept (distinct value) |
-| **tonalEdge** (new) | #F6D9C6 | You-tag hairline (feed-consistency option 2); distinct from boardBorder |
 | **selection** (new) | #EBE7E1 | from the locked tab pill |
 | **glassFill** / **glassEdge** (new) | #FFFBF6 / #ECE3DB | glass controls |
 | **disabledFill** / **disabledText** (new) | #EFE5DC / #8C7B70 | |
@@ -65,18 +65,20 @@ Delete the old keys. Note: `brandSoft` is used today for *selected* states (`ui/
 ### 2.2 Type (10 steps; no literal `fontSize`)
 | Token | Spec |
 |---|---|
-| display | 32/39 Fredoka −0.64 |
-| screenTitle | 26/33 Fredoka −0.52 |
-| title | 22/29 Fredoka −0.44 |
-| heading | 19/25 Fredoka −0.38 |
-| **cardTitle** (new) | 19/25 Nunito Bold (every post title: card, pane, modal) |
-| **section** (new) | 17/23 Nunito SemiBold |
-| body / bodyMedium | 16/23 |
-| bodySmall | 14/20 |
-| label | 13/18 SemiBold |
-| eyebrow | label ExtraBold, letterSpacing +1.1 |
-| **micro** (new) | 11/14 Nunito Bold |
-| button | 16/20 ExtraBold |
+| display | 35/39 Barlow Condensed Bold, tracking 0 |
+| screenTitle | 29/33 Barlow Condensed Bold, tracking 0 |
+| title | 24/29 Barlow Condensed Bold, tracking 0 |
+| heading | 21/25 Barlow Condensed Bold, tracking 0 |
+| **cardTitle** (new) | 19/25 Barlow Bold (every post title: card, pane, modal) |
+| **section** (new) | 17/23 Barlow SemiBold |
+| body / bodyMedium | 16/23 Barlow Regular / Medium |
+| bodySmall | 14/20 Barlow Regular |
+| label | 13/18 Barlow SemiBold |
+| eyebrow | label Barlow Bold, letterSpacing +1.1, caps |
+| **micro** (new) | 11/14 Barlow Bold |
+| button | 16/20 Barlow Bold |
+| **ringLabel** | 14/16 Barlow Condensed Bold, tabular |
+| **calendarWeekday** | 12/18 Barlow Bold |
 
 **Remapping the 100 literals:**
 - 9, 10 → micro
@@ -88,6 +90,10 @@ Delete the old keys. Note: `brandSoft` is used today for *selected* states (`ui/
 - 22–25 → title
 - 26 → screenTitle
 - 28 and up → display (or the icon size, when the literal is a glyph that becomes an icon)
+
+**Numbers:** standings, stats and the ring label use `fontVariant: ['tabular-nums']` (Barlow and Barlow Condensed both ship `tnum`).
+
+**Families in `ui/theme.ts`:** `fonts.display` is `BarlowCondensed_700Bold`. `fonts.regular` / `medium` / `semibold` / `bold` are `Barlow_400Regular` / `Barlow_500Medium` / `Barlow_600SemiBold` / `Barlow_700Bold`. There is no `fonts.extrabold` and no 800 file; eyebrow, calendarWeekday and button use `fonts.bold`. `ringLabel` and `calendarWeekday` already existed in `theme.ts` and are now listed in the table above.
 
 ### 2.3 Radius
 `radii = { sm: 8, md: 10, lg: 14, pill: 999 }`. `input` and `xl` are deleted.
@@ -139,7 +145,7 @@ Panes come from `TwoPane` / `useLayoutMode()` (`ui/layout.tsx`). On compact, fol
   - Modal (forms) and every sheet: X top-left, with or without the strip (D7).
   - Pushed screen: round ‹ top-left of the left pane / header.
   - The text `BackButton` (`ui/components.tsx:148-154`) is deleted (16 uses).
-- **Segmented control:** glass capsule, 48pt track, 4pt inset, `selection` thumb, `brandPressed` #9E3500 SemiBold text (D8). `size="sm"` is a 36pt track with hitSlop 4. It replaces 4 variants: `ui/quick-log-results.tsx` (36), exercises unitToggle (34), `ui/detailed-run-fields.tsx` subtypeToggle (38) and UnitToggle (38×38).
+- **Segmented control:** glass capsule, 48pt track, 4pt inset, `selection` thumb, `brandPressed` #9E3500 SemiBold selected text (D8). `size="sm"` is a 36pt track with hitSlop 4. It replaces 4 variants: `ui/quick-log-results.tsx` (36), exercises unitToggle (34), `ui/detailed-run-fields.tsx` subtypeToggle (38) and UnitToggle (38×38).
 - **Buttons** (52pt default, `radii.md`, `type.button`):
   - primary: brand, pressed `brandPressed`
   - compact primary (44pt): brand fill, white `type.button`, optional leading icon; pressed `brandPressed`. Used for inline page actions (New post). Does not replace the 52pt primary.
@@ -153,7 +159,7 @@ Panes come from `TwoPane` / `useLayoutMode()` (`ui/layout.tsx`). On compact, fol
 - **Modals:** e3, `radii.lg`, own 56pt header row with a RoundIconButton X. The composer is pinned.
 - **Empty / error / loading:** `StateCard` (`ui/components.tsx:270-283`) = Card + optional 36pt icon + heading + bodySmall + optional 48pt secondary action.
 - **Notice banner** (new): a `surface` card, `radii.lg`, 1 pt `border`, card shadow. Body is `body` / 14 Semibold `ink`. Optional text action (`brand`, 14 Bold, 44 pt hit) and a **Dismiss** text button (`ink`, 14 Bold, 44 pt hit). Not a toast, not a modal, no grabber, no X (D7's X stays on modals and sheets). It stays until Dismissed. Used for the new-owner notice on the crew page. It must never include a deleted person's name.
-- **Goal progress ring** (new): 40 pt visual diameter on iPhone, folded Duo, and unfolded Duo (same size so it doesn’t jump on fold). Fill is a 4 pt arc with round caps, `brand` #C94300 while in progress (4.90:1 on `surface`) and `success` #2E7D5B when reached (5.00:1; status only). Track is a 2 pt `muted` #6B5B52 circle (6.47:1 on `surface`); hidden when reached. A 2 pt `surface` gap sits at the join (`brand` vs `muted` is 1.32:1 if they butt). Center label is Fredoka 13 / 700 `ink` (“3/4” or “72%,” 15.71:1). If that label would be longer than 4 characters (for example “10/20”), show the percent in the ring (“50%”) and keep the full number in the nudge line (for example “10 of 20 mi, 10 to go”). Time and lift goals show a percent and have no nudge. Used in the Home goal row (Nunito 16 / 700 title, Nunito 13 / 600 `inkSoft` nudge). The whole row is the 44 pt hit and opens `/goals/{id}`. No gold. No fill animation when Reduce Motion is on; the ring draws at its final value.
+- **Goal progress ring** (new): 40 pt visual diameter on iPhone, folded Duo, and unfolded Duo (same size so it doesn’t jump on fold). Fill is a 4 pt arc with round caps, `brand` #C94300 while in progress (4.90:1 on `surface`) and `success` #2E7D5B when reached (5.00:1; status only). Track is a 2 pt `muted` #6B5B52 circle (6.47:1 on `surface`); hidden when reached. A 2 pt `surface` gap sits at the join (`brand` vs `muted` is 1.32:1 if they butt). Center label is Barlow Condensed 14 / 700 `ink`, tabular (“3/4” or “72%,” 15.71:1). If that label would be longer than 4 characters (for example “10/20”), show the percent in the ring (“50%”) and keep the full number in the nudge line (for example “10 of 20 mi, 10 to go”). Time and lift goals show a percent and have no nudge. Used in the Home goal row (Barlow 16 / 700 title, Barlow 13 / 600 `inkSoft` nudge). The whole row is the 44 pt hit and opens `/goals/{id}`. No gold. No fill animation when Reduce Motion is on; the ring draws at its final value.
 - **Icons:** one set (SF Symbols on iOS via NativeTabs / expo-symbols; one vector set on web). No ✓ ⌂ ‹ › text glyphs.
 
 ### 3.1 Form components (board 10)
@@ -177,7 +183,7 @@ Panes come from `TwoPane` / `useLayoutMode()` (`ui/layout.tsx`). On compact, fol
 - group card padding 20
 - card → card 16
 
-**Labels:** 15 Nunito Bold, inkSoft. "Optional" is 13 Medium `muted`. Web: a 2pt brand `:focus-visible` ring on every pressable.
+**Labels:** 15 Barlow Bold, inkSoft. "Optional" is 13 Barlow Medium `muted`. Web: a 2pt brand `:focus-visible` ring on every pressable.
 
 ## 4. Per-screen changes (all 27)
 
@@ -337,8 +343,8 @@ There is no width threshold and no platform check in this logic. Its only strip 
 - All estimates are Studio estimates.
 
 ## Changelog
+
 - **Nov 13, 2026:** added compact 44 pt primary button, approved by Josue.
 - **Nov 14, 2026:** added Notice banner component and danger button recipe, approved by Josue.
 - **Nov 19, 2026:** added Progress ring component, approved by Josue.
-- **Nov 21, 2026:** tab screens share Profile's top inset, approved by Josue.
-- **Nov 22, 2026:** Duo QA fixes for Community/Home, Progress removed, entry row D, approved by Josue.
+- **Dec 6, 2026:** Typeface change approved by Josue: Sideline. Fredoka + Nunito replaced by Barlow Condensed 700 (display) and Barlow 400/500/600/700 (body). Display sizes 32→35, 26→29, 22→24, 19→21, ring label 13→14; line heights unchanged. ExtraBold maps to Bold; no 800 weight shipped. See `/workspace/design-pass/fonts/SPEC.md`.

@@ -28,7 +28,7 @@ import { ListRow } from "./primitives";
 import { StaleBanner } from "./profile-dashboard";
 import { SectionLabel } from "./section-label";
 import type { LastKnownLayout } from "../lib/last-known-layout";
-import { colors, fonts, progressRing, radii, size, spacing, type } from "./theme";
+import { androidFixedText, colors, fonts, progressRing, radii, size, spacing, type } from "./theme";
 
 export { StaleBanner };
 
@@ -560,8 +560,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   goalCopy: { flex: 1, minWidth: 0 },
-  goalTitle: { color: colors.ink, ...type.body, fontFamily: fonts.bold },
-  goalNudge: { color: colors.inkSoft, marginTop: spacing.xs, ...type.label },
+  goalTitle: { color: colors.ink, ...type.body, fontFamily: fonts.bold, ...androidFixedText },
+  goalNudge: { color: colors.inkSoft, marginTop: spacing.xs, ...type.label, ...androidFixedText },
   goalDivider: {
     borderTopColor: colors.border,
     borderTopWidth: StyleSheet.hairlineWidth,

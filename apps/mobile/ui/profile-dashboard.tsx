@@ -21,7 +21,7 @@ import { Button, Card, formatWorkoutType, StateCard } from "./components";
 import { pressableFocused, webFocusRing } from "./focus-ring";
 import { ListRow } from "./primitives";
 import { StatusChip } from "./status-chips";
-import { colors, fonts, radii, size, spacing, type } from "./theme";
+import { colors, fonts, radii, size, spacing, tabularNums, type } from "./theme";
 
 export function SectionSkeleton() {
   return (
@@ -391,9 +391,9 @@ const styles = StyleSheet.create({
   period: { flex: 1, gap: spacing.xs },
   periodTitle: { color: colors.ink, ...type.section },
   range: { color: colors.muted, ...type.bodySmall },
-  count: { color: colors.ink, ...type.display },
+  count: { color: colors.ink, ...type.display, ...tabularNums },
   countUnit: { color: colors.muted, ...type.bodySmall },
-  metric: { color: colors.ink, ...type.body },
+  metric: { color: colors.ink, ...type.body, ...tabularNums },
   emptyValue: { color: colors.ink, ...type.heading },
   coverage: { color: colors.muted, ...type.bodySmall },
   unitRow: { flexDirection: "row", gap: spacing.sm },
@@ -448,7 +448,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     justifyContent: "space-between",
   },
-  bestValue: { color: colors.ink, ...type.body, fontFamily: fonts.semibold },
+  bestValue: { color: colors.ink, ...type.body, fontFamily: fonts.semibold, ...tabularNums },
   stale: {
     alignItems: "center",
     backgroundColor: colors.surfaceMuted,

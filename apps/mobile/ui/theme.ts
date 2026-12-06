@@ -110,29 +110,40 @@ export const controls = {
 } as const;
 
 export const fonts = {
-  regular: "Nunito_400Regular",
-  medium: "Nunito_500Medium",
-  semibold: "Nunito_600SemiBold",
-  bold: "Nunito_700Bold",
-  extrabold: "Nunito_800ExtraBold",
-  display: "Fredoka_700Bold",
+  regular: "Barlow_400Regular",
+  medium: "Barlow_500Medium",
+  semibold: "Barlow_600SemiBold",
+  bold: "Barlow_700Bold",
+  display: "BarlowCondensed_700Bold",
 } as const;
 
+/** Tabular figures for standings, stats, and the ring (DESIGN-LANGUAGE.md §2.2). */
+export const tabularNums = { fontVariant: ["tabular-nums"] } as const;
+
+/** Android extra font padding throws off vertical centering in fixed-height controls. */
+export const androidFixedText = { includeFontPadding: false } as const;
+
 export const type = {
-  display: { fontFamily: fonts.display, fontSize: 32, letterSpacing: -0.64, lineHeight: 39 },
-  screenTitle: { fontFamily: fonts.display, fontSize: 26, letterSpacing: -0.52, lineHeight: 33 },
-  title: { fontFamily: fonts.display, fontSize: 22, letterSpacing: -0.44, lineHeight: 29 },
-  heading: { fontFamily: fonts.display, fontSize: 19, letterSpacing: -0.38, lineHeight: 25 },
+  display: { fontFamily: fonts.display, fontSize: 35, letterSpacing: 0, lineHeight: 39 },
+  screenTitle: { fontFamily: fonts.display, fontSize: 29, letterSpacing: 0, lineHeight: 33 },
+  title: { fontFamily: fonts.display, fontSize: 24, letterSpacing: 0, lineHeight: 29 },
+  heading: { fontFamily: fonts.display, fontSize: 21, letterSpacing: 0, lineHeight: 25 },
   cardTitle: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 25 },
   section: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 23 },
   body: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 23 },
   bodyMedium: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 23 },
   bodySmall: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },
   label: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 18 },
-  ringLabel: { fontFamily: fonts.display, fontSize: 13, lineHeight: 16 },
-  eyebrow: { fontFamily: fonts.extrabold, fontSize: 13, letterSpacing: 1.1, lineHeight: 18 },
-  /** Weekday letters. ExtraBold 12; the shared steps jump from micro 11 to label 13. */
-  calendarWeekday: { fontFamily: fonts.extrabold, fontSize: 12, lineHeight: 18 },
-  micro: { fontFamily: fonts.bold, fontSize: 11, lineHeight: 14 },
-  button: { fontFamily: fonts.extrabold, fontSize: 16, lineHeight: 20 },
+  ringLabel: {
+    fontFamily: fonts.display,
+    fontSize: 14,
+    lineHeight: 16,
+    fontVariant: ["tabular-nums"],
+    includeFontPadding: false,
+  },
+  eyebrow: { fontFamily: fonts.bold, fontSize: 13, letterSpacing: 1.1, lineHeight: 18 },
+  /** Weekday letters. Bold 12; the shared steps jump from micro 11 to label 13. */
+  calendarWeekday: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 18 },
+  micro: { fontFamily: fonts.bold, fontSize: 11, lineHeight: 14, includeFontPadding: false },
+  button: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 20, includeFontPadding: false },
 } as const;
