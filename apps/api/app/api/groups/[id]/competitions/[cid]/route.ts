@@ -41,7 +41,7 @@ export async function GET(request: Request, context: RouteContext) {
     if (!detail) return competitionNotFound();
     return NextResponse.json(detail, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    return handleCompetitionRouteError(error, "Competition could not be loaded");
+    return handleCompetitionRouteError(error, "Challenge could not be loaded");
   }
 }
 
@@ -64,14 +64,14 @@ export async function PATCH(request: Request, context: RouteContext) {
         );
       }
       return NextResponse.json(
-        { error: "invalid_request", message: "Check the competition details" },
+        { error: "invalid_request", message: "Check the challenge details" },
         { status: 400, headers: { "Cache-Control": "no-store" } },
       );
     }
     const data = full.success ? full.data : titleOnly.success ? titleOnly.data : null;
     if (!data) {
       return NextResponse.json(
-        { error: "invalid_request", message: "Check the competition details" },
+        { error: "invalid_request", message: "Check the challenge details" },
         { status: 400, headers: { "Cache-Control": "no-store" } },
       );
     }
@@ -84,6 +84,6 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (!updated) return competitionNotFound();
     return NextResponse.json(updated, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    return handleCompetitionRouteError(error, "Competition could not be updated");
+    return handleCompetitionRouteError(error, "Challenge could not be updated");
   }
 }

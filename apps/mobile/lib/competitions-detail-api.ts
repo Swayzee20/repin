@@ -12,9 +12,9 @@ export type CompetitionDetailApiError = Error & {
 };
 
 async function authHeader() {
-  if (!supabase) throw new Error("Sign in to manage competitions.");
+  if (!supabase) throw new Error("Sign in to manage challenges.");
   const { data, error } = await supabase.auth.getSession();
-  if (error || !data.session) throw new Error("Sign in to manage competitions.");
+  if (error || !data.session) throw new Error("Sign in to manage challenges.");
   return { Authorization: `Bearer ${data.session.access_token}` };
 }
 

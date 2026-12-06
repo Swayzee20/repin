@@ -27,6 +27,6 @@ export async function POST(request: Request, context: RouteContext) {
     if (!declined) return competitionNotFound();
     return Response.json(declined, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    return handleCompetitionRouteError(error, "Competition could not be declined");
+    return handleCompetitionRouteError(error, "Challenge could not be declined");
   }
 }
