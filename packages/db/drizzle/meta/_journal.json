@@ -176,6 +176,13 @@
       "when": 1796346882845,
       "tag": "0024_competitions",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796596727627,
+      "tag": "0025_competition_checkins",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,5 @@
 import {
+  checkInWhichValues,
   competitionApprovalStatuses,
   competitionDisplayUnits,
   competitionDistanceSports,
@@ -53,6 +54,7 @@ export const competitionWindowSchema = z.enum(competitionWindows);
 const timedMetrics = ["workout_count", "distance", "minutes", "active_days"] as const;
 const raceMetrics = ["distance", "minutes", "workout_count"] as const;
 const testMetrics = ["max_reps", "heaviest_single", "fastest_time"] as const;
+const checkinMetrics = ["checkin_days"] as const;
 
 export const COMPETITION_TITLE_MAX = 60;
 export const COMPETITION_OPEN_CAP = 3;
@@ -60,6 +62,11 @@ export const COMPETITION_WINDOW_MAX_DAYS = 31;
 export const COMPETITION_REQUEST_LIMIT_DAYS = 7;
 export const COMPETITION_REQUEST_LIMIT_COUNT = 3;
 
+/**
+ * Create / propose / approve / resend still only allow timed.
+ * Check-in is schema-valid (`kind='checkin'`, metric `checkin_days`) but is
+ * not included here so no production API path can create one until PR 3.
+ */
 export function isKindEnabledInP1(kind: CompetitionKind) {
   return kind === "timed";
 }
@@ -67,6 +74,7 @@ export function isKindEnabledInP1(kind: CompetitionKind) {
 export function metricsForKind(kind: CompetitionKind): readonly CompetitionMetric[] {
   if (kind === "timed") return timedMetrics;
   if (kind === "race") return raceMetrics;
+  if (kind === "checkin") return checkinMetrics;
   return testMetrics;
 }
 
@@ -109,6 +117,9 @@ export const createCompetitionSchema = z
     sportFilter: competitionSportFilterSchema.nullable().optional(),
     displayUnit: competitionDisplayUnitSchema.nullable().optional(),
     minMinutesPerDay: z.number().int().positive().nullable().optional(),
+    goalDays: z.number().int().min(1).max(COMPETITION_WINDOW_MAX_DAYS).nullable().optional(),
+    autoCredit: z.boolean().optional(),
+    allowManual: z.boolean().optional(),
     targetValue: z.number().positive().nullable().optional(),
     movementId: z.uuid().nullable().optional(),
     movementName: z.string().trim().min(1).max(80).nullable().optional(),
@@ -161,7 +172,7 @@ export const createCompetitionSchema = z
           path: ["targetValue"],
         });
       }
-    } else if (value.kind === "timed" || value.kind === "test") {
+    } else if (value.kind === "timed" || value.kind === "test" || value.kind === "checkin") {
       if (!value.endsAt) {
         context.addIssue({
           code: "custom",
@@ -181,9 +192,55 @@ export const createCompetitionSchema = z
             path: ["endsAt"],
           });
         }
+        if (value.kind === "checkin") {
+          if (value.goalDays == null) {
+            context.addIssue({
+              code: "custom",
+              message: "Check-in challenges need a goal of 1 to 31 days",
+              path: ["goalDays"],
+            });
+          } else if (value.goalDays > days) {
+            context.addIssue({
+              code: "custom",
+              message: "Goal days can't be longer than the window",
+              path: ["goalDays"],
+            });
+          }
+        }
+      }
+    }
+    if (value.kind !== "checkin") {
+      if (value.goalDays != null) {
+        context.addIssue({
+          code: "custom",
+          message: "Goal days are only for check-in challenges",
+          path: ["goalDays"],
+        });
+      }
+      if (value.autoCredit != null) {
+        context.addIssue({
+          code: "custom",
+          message: "Auto-credit is only for check-in challenges",
+          path: ["autoCredit"],
+        });
+      }
+      if (value.allowManual != null) {
+        context.addIssue({
+          code: "custom",
+          message: "Manual check-in is only for check-in challenges",
+          path: ["allowManual"],
+        });
       }
     }
   });
+
+export const checkInRequestSchema = z
+  .object({
+    which: z.enum(checkInWhichValues),
+  })
+  .strict();
+
+export type CheckInRequestInput = z.infer<typeof checkInRequestSchema>;
 
 export const editPendingCompetitionSchema = createCompetitionSchema;
 

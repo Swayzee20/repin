@@ -2778,6 +2778,7 @@ export {
   communityPostPrs,
   communityPostReactions,
   communityPosts,
+  competitionCheckins,
   competitionEntries,
   competitions,
   contentReportEvidence,

@@ -864,7 +864,7 @@ export interface HomeCrewHighlights {
   weekly: HomeCrewHighlightCount[];
 }
 
-export const competitionKinds = ["timed", "race", "test"] as const;
+export const competitionKinds = ["timed", "race", "test", "checkin"] as const;
 export type CompetitionKind = (typeof competitionKinds)[number];
 
 export const competitionMetrics = [
@@ -875,8 +875,17 @@ export const competitionMetrics = [
   "max_reps",
   "heaviest_single",
   "fastest_time",
+  "checkin_days",
 ] as const;
 export type CompetitionMetric = (typeof competitionMetrics)[number];
+
+export const checkInWhichValues = ["today", "yesterday"] as const;
+export type CheckInWhich = (typeof checkInWhichValues)[number];
+
+/** Client check-in / undo body. The server resolves the local date; never send one. */
+export interface CheckInRequest {
+  which: CheckInWhich;
+}
 
 export const competitionStates = [
   "scheduled",
@@ -946,9 +955,16 @@ export interface CompetitionSummary {
   title: string;
   kind: CompetitionKind;
   metric: CompetitionMetric;
+  /** Null means any workout (check-in D3). Required for distance. */
   sportFilter: CompetitionSportFilter | null;
   displayUnit: CompetitionDisplayUnit | null;
   minMinutesPerDay: number | null;
+  /** Required for `kind='checkin'`; null otherwise. N of the window (1..31). */
+  goalDays?: number | null;
+  /** Check-in auto-credit from matching logged workouts. Create flow writes true. */
+  autoCredit?: boolean;
+  /** Check-in manual tap. False is "logged {activity} only". */
+  allowManual?: boolean;
   startsAt: string;
   endsAt: string | null;
   /** Present on cancelled rows. ISO timestamptz from `competitions.cancelled_at`. */

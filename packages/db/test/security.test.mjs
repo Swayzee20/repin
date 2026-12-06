@@ -42,6 +42,7 @@ const appTables = [
   "community_post_prs",
   "community_post_reactions",
   "community_posts",
+  "competition_checkins",
   "competition_entries",
   "competitions",
   "content_report_evidence",
@@ -82,6 +83,7 @@ const readOnlyTables = new Set([
   "goals",
   "goal_periods",
   "community_post_goals",
+  "competition_checkins",
   "competition_entries",
   "competitions",
   "content_report_evidence",
@@ -3278,6 +3280,7 @@ async function applySupabaseMigrations(client) {
     "20261112000000_general_posts.sql",
     "20261114180000_account_deletion.sql",
     "20261204020230_competitions.sql",
+    "20261207000000_competition_checkins.sql",
   ]);
   for (const file of files) {
     const sql = await readFile(path.join(directory, file), "utf8");
