@@ -7,7 +7,7 @@ export const commentsSectionLabelCopy = "Comments";
 
 export const commentsSectionLabelStyle: TextStyle = {
   color: colors.brandPressed,
-  fontFamily: fonts.extrabold,
+  fontFamily: fonts.bold,
   fontSize: type.label.fontSize,
   letterSpacing: 0,
   lineHeight: type.label.lineHeight,

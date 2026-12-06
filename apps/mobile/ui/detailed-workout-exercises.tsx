@@ -1027,7 +1027,7 @@ const styles = StyleSheet.create({
   },
   summaryName: {
     color: colors.ink,
-    fontFamily: fonts.extrabold,
+    fontFamily: fonts.bold,
     fontSize: type.body.fontSize,
     lineHeight: type.body.lineHeight,
   },
@@ -1056,7 +1056,7 @@ const styles = StyleSheet.create({
   },
   exerciseName: {
     color: colors.ink,
-    fontFamily: fonts.extrabold,
+    fontFamily: fonts.bold,
     fontSize: type.section.fontSize,
     lineHeight: type.section.lineHeight,
   },
@@ -1205,7 +1205,7 @@ const styles = StyleSheet.create({
   },
   usePillLabel: {
     color: colors.brandPressed,
-    fontFamily: fonts.extrabold,
+    fontFamily: fonts.bold,
     fontSize: type.bodySmall.fontSize,
     lineHeight: type.bodySmall.lineHeight,
   },
@@ -1218,7 +1218,7 @@ const styles = StyleSheet.create({
   },
   tableHeading: {
     color: colors.subtle,
-    fontFamily: fonts.extrabold,
+    fontFamily: fonts.bold,
     fontSize: type.label.fontSize,
     letterSpacing: setTableHeaderLetterSpacing,
     lineHeight: type.label.lineHeight,
@@ -1313,7 +1313,7 @@ const styles = StyleSheet.create({
   },
   addExerciseLabel: {
     color: colors.brandPressed,
-    fontFamily: fonts.extrabold,
+    fontFamily: fonts.bold,
     fontSize: type.bodySmall.fontSize,
     lineHeight: type.bodySmall.lineHeight,
   },
@@ -1342,7 +1342,7 @@ const styles = StyleSheet.create({
   },
   undoActionLabel: {
     color: colors.brandPressed,
-    fontFamily: fonts.extrabold,
+    fontFamily: fonts.bold,
     fontSize: type.bodySmall.fontSize,
     lineHeight: type.bodySmall.lineHeight,
   },

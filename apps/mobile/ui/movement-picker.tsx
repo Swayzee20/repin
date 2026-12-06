@@ -445,7 +445,7 @@ const styles = StyleSheet.create({
   },
   typedLabel: {
     color: colors.brandPressed,
-    fontFamily: fonts.extrabold,
+    fontFamily: fonts.bold,
     fontSize: type.bodySmall.fontSize,
     lineHeight: type.bodySmall.lineHeight,
   },

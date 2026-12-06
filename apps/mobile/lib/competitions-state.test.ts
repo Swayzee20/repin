@@ -302,7 +302,7 @@ test("cancel navigation pops to the crew list and only uses replace when the lis
     replace: (next) => { replaceCalls.push(next); },
   }, { groupId: "g1", twoPane: false });
   assert.deepEqual(dismissToCalls, [href]);
-  assert.deepEqual(replaceCalls, []);
+  assert.equal(replaceCalls.length, 0);
   navigateAfterCompetitionCancel({
     replace: (next) => { replaceCalls.push(next); },
   }, { groupId: "g1", twoPane: false });

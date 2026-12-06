@@ -243,7 +243,7 @@ test("Highlights and Activity share the same brand Bold 13 section-label style",
   const label = readFileSync(new URL("./section-label.tsx", import.meta.url), "utf8");
 
   assert.equal(colors.brand, "#C94300");
-  assert.equal(fonts.bold, "Nunito_700Bold");
+  assert.equal(fonts.bold, "Barlow_700Bold");
   assert.equal(type.eyebrow.fontSize, 13);
   assert.equal(type.label.fontSize, 13);
   assert.equal(type.eyebrow.lineHeight, 18);

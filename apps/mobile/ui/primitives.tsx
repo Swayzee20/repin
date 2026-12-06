@@ -17,7 +17,7 @@ import {
   type RoundIconLook,
   type SegmentedSize,
 } from "./primitive-state";
-import { colors, elevation, fonts, radii, size, spacing, type } from "./theme";
+import { androidFixedText, colors, elevation, fonts, radii, size, spacing, type } from "./theme";
 
 export const roundNavButtonStyle: ViewStyle = {
   marginBottom: spacing.xl,
@@ -218,9 +218,11 @@ const styles = StyleSheet.create({
   segmentText: {
     ...type.body,
     fontFamily: fonts.semibold,
+    ...androidFixedText,
   },
   segmentTextSm: {
     ...type.label,
+    ...androidFixedText,
   },
   segmentEdge: {
     borderRadius: radii.pill,
@@ -253,18 +255,21 @@ const styles = StyleSheet.create({
     ...type.body,
     color: colors.ink,
     fontFamily: fonts.semibold,
+    ...androidFixedText,
   },
   listLabelStacked: {
     color: colors.ink,
     fontFamily: fonts.bold,
     fontSize: type.bodySmall.fontSize,
     lineHeight: type.bodySmall.lineHeight,
+    ...androidFixedText,
   },
   listDetail: {
     color: colors.muted,
     fontFamily: fonts.medium,
     fontSize: type.micro.fontSize,
     lineHeight: type.micro.lineHeight,
+    ...androidFixedText,
   },
   listTrailing: {
     alignItems: "center",
@@ -274,5 +279,6 @@ const styles = StyleSheet.create({
   listValue: {
     ...type.bodySmall,
     color: colors.muted,
+    ...androidFixedText,
   },
 });

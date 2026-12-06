@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
   previewPane: { flex: 1, paddingHorizontal: spacing.xl },
   previewEyebrow: {
     color: colors.brandPressed,
-    fontFamily: fonts.extrabold,
+    fontFamily: fonts.bold,
     fontSize: type.calendarWeekday.fontSize,
     lineHeight: type.calendarWeekday.lineHeight,
     marginBottom: spacing.md,

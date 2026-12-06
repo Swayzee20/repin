@@ -4,7 +4,7 @@ import { colors, fonts, type } from "./theme";
 
 /**
  * Sentence-case section labels (Highlights, Activity, This week, Coming up).
- * Reuses the eyebrow/label size (13) with Nunito Bold and brand, not the
+ * Reuses the eyebrow/label size (13) with Barlow Bold and brand, not the
  * larger type.section step and not the tracked uppercase eyebrow.
  */
 export const sectionLabelStyle: TextStyle = {

@@ -24,7 +24,7 @@ const styles = StyleSheet.create({
   },
   name: {
     color: colors.ink,
-    fontFamily: fonts.extrabold,
+    fontFamily: fonts.bold,
     fontSize: type.label.fontSize,
     lineHeight: type.label.lineHeight,
   },

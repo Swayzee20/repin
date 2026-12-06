@@ -6,14 +6,14 @@ export default function NotFound() {
       style={{
         background: colors.background,
         color: colors.ink,
-        fontFamily: "Nunito, ui-sans-serif, system-ui, sans-serif",
+        fontFamily: "var(--font-barlow), Barlow, ui-sans-serif, system-ui, sans-serif",
         minHeight: "100vh",
         padding: spacing.huge,
       }}
     >
       <h1
         style={{
-          fontFamily: "Fredoka, Nunito, sans-serif",
+          fontFamily: "var(--font-barlow-condensed), 'Barlow Condensed', sans-serif",
           fontSize: type.title.fontSize,
           letterSpacing: type.title.letterSpacing,
           lineHeight: type.title.lineHeight,

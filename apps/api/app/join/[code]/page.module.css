@@ -3,8 +3,8 @@
   background: #fffaf4;
   color: #2b211c;
   display: flex;
-  font-family: Nunito, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
+  font-family: var(--font-barlow), Barlow, ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
   inset: 0;
   justify-content: center;
   overflow: auto;
@@ -19,9 +19,10 @@
 
 .brand {
   color: #2b211c;
-  font-size: 22px;
+  font-family: var(--font-barlow-condensed), "Barlow Condensed", sans-serif;
+  font-size: 24px;
   font-weight: 700;
-  letter-spacing: -0.44px;
+  letter-spacing: 0;
   line-height: 29px;
 }
 
@@ -38,7 +39,9 @@
 }
 
 .title {
+  font-family: var(--font-barlow-condensed), "Barlow Condensed", sans-serif;
   font-size: clamp(32px, 10vw, 44px);
+  letter-spacing: 0;
   line-height: 1.08;
   margin: 8px 0 0;
 }

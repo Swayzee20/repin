@@ -199,7 +199,7 @@ test("Custom chip, search radius, and selected labels stay on brandPressed", () 
   assert.equal(pickerSearchRadius, radii.lg);
   assert.equal(pickerTitle, "Add exercises");
   assert.equal(type.title.fontFamily, fonts.display);
-  assert.equal(type.title.fontSize, 22);
+  assert.equal(type.title.fontSize, 24);
 });
 
 test("the picker sheet is full height with a 54pt top inset and 56pt rows", () => {

@@ -7,7 +7,7 @@ import {
   runKeyboardAccessory,
   type AccessoryCommand,
 } from "./keyboard-accessory";
-import { colors, fonts, radii, size, spacing, type } from "./theme";
+import { androidFixedText, colors, fonts, radii, size, spacing, type } from "./theme";
 
 export function KeyboardAccessoryBar({ command }: { command: AccessoryCommand }) {
   const label = command.label;
@@ -118,8 +118,9 @@ const styles = StyleSheet.create({
   },
   actionLabel: {
     color: colors.brand,
-    fontFamily: fonts.extrabold,
+    fontFamily: fonts.bold,
     fontSize: type.bodySmall.fontSize,
     lineHeight: type.bodySmall.lineHeight,
+    ...androidFixedText,
   },
 });

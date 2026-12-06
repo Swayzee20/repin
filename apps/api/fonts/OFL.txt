@@ -1,9 +1,8 @@
-Fredoka (latin, weight 700) and Nunito (latin, weights 400, 500, 600, 700, 800)
-are bundled here as static woff2 files so the admin UI does not download Google
-Fonts at Next.js build time.
+Barlow Condensed (latin, weight 700) and Barlow (latin, weights 400, 500, 600, 700)
+are bundled here as static woff2 files so the admin UI and invite pages do not
+download Google Fonts at Next.js build time.
 
-Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)
-Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
+Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

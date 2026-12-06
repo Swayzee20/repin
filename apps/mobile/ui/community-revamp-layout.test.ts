@@ -94,7 +94,7 @@ test("Community board uses the approved header, entry rows, reaction pills, and 
   assert.equal(REACTION_EMOJI_SIZE, size.icon.sm);
   assert.equal(REACTION_HIT, size.hit);
   assert.equal(type.bodySmall.fontSize, 14);
-  assert.equal(fonts.bold, "Nunito_700Bold");
+  assert.equal(fonts.bold, "Barlow_700Bold");
   assert.equal(radii.pill, 999);
   assert.equal(colors.brandTint, "#FFF1E6");
   assert.match(home, /communityRevampCopy\.seeAll/);

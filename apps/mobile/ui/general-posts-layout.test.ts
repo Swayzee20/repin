@@ -159,21 +159,21 @@ test("general post detail uses the workout modal on compact and the trailing pan
   assert.equal(detail.includes("CommunityGroupControls"), false);
 });
 
-test("Comments label is shared, sentence case, ExtraBold 13, brandPressed, with 16/20 spacing", () => {
+test("Comments label is shared, sentence case, Bold 13, brandPressed, with 16/20 spacing", () => {
   const label = source("./comments-section-label.tsx");
   const workout = source("./workout-detail.tsx");
   const general = source("./general-post-detail.tsx");
 
   assert.equal(colors.brandPressed, "#9E3500");
   assert.equal(type.label.fontSize, 13);
-  assert.equal(fonts.extrabold, "Nunito_800ExtraBold");
+  assert.equal(fonts.bold, "Barlow_700Bold");
   assert.equal(spacing.lg, 16);
   assert.equal(spacing.xl, 20);
 
   assert.match(label, /commentsSectionLabelCopy = "Comments"/);
   assert.equal(label.includes("COMMENTS"), false);
   assert.match(label, /color: colors.brandPressed/);
-  assert.match(label, /fontFamily: fonts.extrabold/);
+  assert.match(label, /fontFamily: fonts.bold/);
   assert.match(label, /fontSize: type.label.fontSize/);
   assert.match(label, /letterSpacing: 0/);
   assert.match(label, /afterPost: spacing.lg/);

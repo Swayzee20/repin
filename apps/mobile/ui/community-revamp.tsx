@@ -42,7 +42,7 @@ import { OwnPostYouTag } from "./own-post-you-tag";
 import { SegmentedControl } from "./primitives";
 import { SectionLabel } from "./section-label";
 import { BottomSheet } from "./sheet";
-import { colors, fonts, radii, size, spacing, type } from "./theme";
+import { androidFixedText, colors, fonts, radii, size, spacing, type } from "./theme";
 import type { LastKnownLayout } from "../lib/last-known-layout";
 
 function initialsFor(displayName: string) {
@@ -206,7 +206,7 @@ function EntryHalf({
           <>
             <Text
               adjustsFontSizeToFit
-              minimumFontScale={type.ringLabel.fontSize / type.body.fontSize}
+              minimumFontScale={type.label.fontSize / type.body.fontSize}
               numberOfLines={1}
               style={[styles.entryNumber, active && styles.entrySelectedType]}
             >
@@ -794,12 +794,14 @@ const styles = StyleSheet.create({
     fontFamily: fonts.display,
     fontSize: type.body.fontSize,
     lineHeight: type.body.fontSize,
+    ...androidFixedText,
   },
   entryLabel: {
     color: colors.muted,
     fontFamily: fonts.semibold,
     fontSize: type.calendarWeekday.fontSize,
     lineHeight: type.calendarWeekday.lineHeight,
+    ...androidFixedText,
   },
   entrySelectedType: { color: colors.brandPressed },
   competitionsCard: {

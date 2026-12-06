@@ -4,7 +4,7 @@ import { StyleSheet, Text } from "react-native";
 
 import { winnerTitle } from "../../lib/competitions-detail-state";
 import { Card } from "../components";
-import { colors, fonts, type } from "../theme";
+import { colors, fonts, tabularNums, type } from "../theme";
 
 export function WinnerCard({
   valueLabel,
@@ -41,5 +41,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: type.bodySmall.fontSize,
     lineHeight: type.bodySmall.lineHeight,
+    ...tabularNums,
   },
 });

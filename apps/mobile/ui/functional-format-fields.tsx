@@ -669,7 +669,7 @@ const styles = StyleSheet.create({
   },
   ffName: {
     color: colors.ink,
-    fontFamily: fonts.extrabold,
+    fontFamily: fonts.bold,
     fontSize: type.body.fontSize,
     lineHeight: type.body.lineHeight,
   },
@@ -704,7 +704,7 @@ const styles = StyleSheet.create({
   },
   addExerciseLabel: {
     color: colors.brandPressed,
-    fontFamily: fonts.extrabold,
+    fontFamily: fonts.bold,
     fontSize: type.bodySmall.fontSize,
     lineHeight: type.bodySmall.lineHeight,
   },
