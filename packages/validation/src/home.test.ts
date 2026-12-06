@@ -332,6 +332,7 @@ test("Coming up competition rows are a pure function of the server field and now
   assert.equal(homeCompetitionRankOrdinal(3), "3rd");
   assert.equal(homeCompetitionRankOrdinal(11), "11th");
   assert.equal(formatHomeCompetitionDate(new Date("2026-12-01T06:00:00.000Z"), chicago), "Dec 1");
+  assert.equal(formatHomeCompetitionDate(new Date("2026-12-07T00:18:00.000Z"), chicago), "Dec 6");
 });
 
 test("Coming up omits pending, cancelled, ended, and removed-from rows", () => {

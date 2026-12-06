@@ -73,6 +73,11 @@ test("list and detail fill createdByDisplayName and optional ownerDisplayName", 
   assert.equal(competitionTypes.includes("creatorDisplayName"), false);
 });
 
+test("list and detail payloads include cancelledAt additively from competitions.cancelled_at", () => {
+  assert.match(dbCompetitions, /cancelledAt: input.row.cancelledAt\?\.toISOString\(\) \?\? null/);
+  assert.match(competitionTypes, /cancelledAt\?: string \| null/);
+});
+
 test("list GET passes open/ended into the db helper so cancelled is not returned twice", () => {
   assert.match(listRoute, /state: query\.data\.state/);
   assert.match(dbCompetitions, /input\.state === "open"/);

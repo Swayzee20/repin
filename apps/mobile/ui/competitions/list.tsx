@@ -20,7 +20,11 @@ import { pressableFocused, webFocusRing } from "../focus-ring";
 import { StaleBanner } from "../home";
 import { Chevron } from "../icons";
 import { ScrollAnchor } from "../scroll-anchor";
-import { selectedCardInsetWidth } from "../community-feed-layout";
+import {
+  groupedRowClip,
+  groupedRowClipStyle,
+  selectedRowHighlightStyle,
+} from "../community-feed-layout";
 import { colors, fonts, size, spacing, type } from "../theme";
 
 export function CompetitionsList({
@@ -96,6 +100,7 @@ export function CompetitionsList({
           <Card style={styles.sectionCard}>
             {section.rows.map((row, index) => (
               <CompetitionListRow
+                clip={groupedRowClip(index, section.rows.length)}
                 divider={index > 0}
                 key={`${section.key}:${row.id}`}
                 now={now}
@@ -113,6 +118,7 @@ export function CompetitionsList({
 }
 
 function CompetitionListRow({
+  clip,
   divider,
   now,
   onPress,
@@ -120,6 +126,7 @@ function CompetitionListRow({
   section,
   selected,
 }: {
+  clip: ReturnType<typeof groupedRowClip>;
   divider: boolean;
   now: Date;
   onPress: () => void;
@@ -136,6 +143,7 @@ function CompetitionListRow({
       onPress={onPress}
       style={(state) => [
         styles.row,
+        groupedRowClipStyle(clip),
         divider && styles.rowDivider,
         (state.pressed || selected) && styles.rowSelected,
         webFocusRing(pressableFocused(state)),
@@ -185,10 +193,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  rowSelected: {
-    backgroundColor: colors.brandTint,
-    boxShadow: `inset 0 0 0 ${selectedCardInsetWidth}px ${colors.brand}`,
-  },
+  rowSelected: selectedRowHighlightStyle(),
   rowCopy: { flex: 1, minWidth: 0 },
   rowTitle: {
     color: colors.ink,

@@ -1,7 +1,41 @@
-import { androidFixedText, colors, fonts, type } from "./theme";
+import { androidFixedText, colors, fonts, radii, type } from "./theme";
 
 /** Existing unfolded selected ring. Stays a 2 pt inset, not the own-post marker. */
 export const selectedCardInsetWidth = 2;
+
+/** Position of a pressable row inside a rounded grouped Card. */
+export type GroupedRowClip = "only" | "first" | "middle" | "last";
+
+export function groupedRowClip(index: number, count: number): GroupedRowClip {
+  if (count <= 1) return "only";
+  if (index <= 0) return "first";
+  if (index >= count - 1) return "last";
+  return "middle";
+}
+
+/**
+ * Inner pressable / highlight layers must use the same corner radius and
+ * overflow as the Card. An inset stroke on a square child is clipped square
+ * by the parent’s rounded overflow.
+ */
+export function groupedRowClipStyle(position: GroupedRowClip, radius: number = radii.lg) {
+  const overflow = "hidden" as const;
+  if (position === "only") return { borderRadius: radius, overflow };
+  if (position === "first") {
+    return { borderTopLeftRadius: radius, borderTopRightRadius: radius, overflow };
+  }
+  if (position === "last") {
+    return { borderBottomLeftRadius: radius, borderBottomRightRadius: radius, overflow };
+  }
+  return { overflow };
+}
+
+export function selectedRowHighlightStyle() {
+  return {
+    backgroundColor: colors.brandTint,
+    boxShadow: `inset 0 0 0 ${selectedCardInsetWidth}px ${colors.brand}`,
+  };
+}
 
 export const ownPostYouTagLabel = "You";
 

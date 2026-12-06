@@ -951,6 +951,8 @@ export interface CompetitionSummary {
   minMinutesPerDay: number | null;
   startsAt: string;
   endsAt: string | null;
+  /** Present on cancelled rows. ISO timestamptz from `competitions.cancelled_at`. */
+  cancelledAt?: string | null;
   timeZone: string;
   state: CompetitionState;
   approvalStatus: CompetitionApprovalStatus;

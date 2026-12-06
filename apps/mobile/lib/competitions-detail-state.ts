@@ -93,8 +93,9 @@ export function listRowSubtitle(
   section: CompetitionListSectionKey,
 ) {
   if (section === "cancelled" || row.state === "cancelled") {
+    const cancelledAt = row.cancelledAt ? new Date(row.cancelledAt) : now;
     return interpolateCompetitionCopy(competitionsDetailCopy["ADD-12"], {
-      date: formatCompetitionDay(new Date(row.startsAt), row.timeZone),
+      date: formatCompetitionDay(cancelledAt, row.timeZone),
     });
   }
   if (row.viewer.removed) return competitionsDetailCopy["ADD-20"];

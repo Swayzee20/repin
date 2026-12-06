@@ -24,6 +24,7 @@ import { pressableFocused, webFocusRing } from "./focus-ring";
 import { buildWeeklyConsistencyDays } from "./home-layout";
 import { Icon } from "./icons";
 import { GoalProgressRing } from "./progress-ring";
+import { groupedRowClip } from "./community-feed-layout";
 import { ListRow } from "./primitives";
 import { StaleBanner } from "./profile-dashboard";
 import { SectionLabel } from "./section-label";
@@ -242,6 +243,8 @@ export function HomeComingUpCard({
   if (!homeComingUpHasCardContent(comingUp)) return null;
   const deadline = comingUp.deadline;
   const stackedAfterCompetitions = comingUp.competitions.length > 0;
+  const pressableCount = comingUp.competitions.length + (deadline ? 1 : 0);
+  const clipCount = comingUp.weekEndLine ? pressableCount + 1 : pressableCount;
   return (
     <View>
       <SectionLabel style={styles.sectionLabel}>{homeCopy.comingUp}</SectionLabel>
@@ -251,6 +254,7 @@ export function HomeComingUpCard({
             <ListRow
               accessibilityLabel={row.accessibilityLabel}
               detail={row.subtitle}
+              groupedClip={groupedRowClip(index, clipCount)}
               label={row.title}
               onPress={() => onOpenCompetition?.(row.id)}
             />
@@ -259,6 +263,7 @@ export function HomeComingUpCard({
         {deadline ? (
           <View style={stackedAfterCompetitions ? styles.comingUpDivider : undefined}>
             <ListRow
+              groupedClip={groupedRowClip(comingUp.competitions.length, clipCount)}
               label={deadline.title}
               onPress={() => onOpenGoal(deadline.goalId)}
               value={deadline.weekday}
@@ -287,6 +292,7 @@ export function HomeCompetitionRequestsRow({
     <Card style={styles.requestsCard}>
       <ListRow
         accessibilityLabel={homeCompetitionRequestsAccessibility(count)}
+        groupedClip="only"
         label={competitionsHomeCopy["HOM-04"]}
         onPress={onPress}
         value={homeCompetitionRequestsValue(count)}
@@ -599,7 +605,7 @@ const styles = StyleSheet.create({
   footerLeft: { color: colors.inkSoft, flex: 1, ...type.bodySmall },
   footerRight: { color: colors.inkSoft, ...type.bodySmall },
   sectionLabel: { marginBottom: spacing.sm },
-  comingUpCard: { paddingHorizontal: 0, paddingVertical: spacing.xs },
+  comingUpCard: { overflow: "hidden", paddingHorizontal: 0, paddingVertical: spacing.xs },
   comingUpDivider: {
     borderTopColor: colors.border,
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -609,7 +615,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  requestsCard: { marginTop: spacing.md, paddingHorizontal: 0, paddingVertical: 0 },
+  requestsCard: { marginTop: spacing.md, overflow: "hidden", paddingHorizontal: 0, paddingVertical: 0 },
   viewGoals: { alignSelf: "flex-end", justifyContent: "center", minHeight: size.hit },
   viewGoalsText: { color: colors.brand, ...type.label },
   crewEyebrowRow: { alignItems: "baseline", flexDirection: "row", gap: spacing.sm },

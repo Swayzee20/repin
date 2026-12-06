@@ -37,7 +37,12 @@ import { Button, Card, LoadingState, StateCard } from "./components";
 import { pressableFocused, webFocusRing } from "./focus-ring";
 import { StaleBanner } from "./home";
 import { Chevron } from "./icons";
-import { ownPostYouTagTextStyle, selectedCardInsetWidth, tonalFeedChipStyle } from "./community-feed-layout";
+import {
+  groupedRowClipStyle,
+  ownPostYouTagTextStyle,
+  selectedRowHighlightStyle,
+  tonalFeedChipStyle,
+} from "./community-feed-layout";
 import { OwnPostYouTag } from "./own-post-you-tag";
 import { SegmentedControl } from "./primitives";
 import { SectionLabel } from "./section-label";
@@ -811,18 +816,15 @@ const styles = StyleSheet.create({
   },
   competitionsRow: {
     alignItems: "center",
-    borderRadius: radii.lg,
+    ...groupedRowClipStyle("only"),
     flexDirection: "row",
     gap: spacing.sm,
     height: communityCompetitionsRowHeight,
-    overflow: "hidden",
     paddingHorizontal: spacing.md,
   },
   competitionsPressed: {
-    backgroundColor: colors.brandTint,
-    borderRadius: radii.lg,
-    boxShadow: `inset 0 0 0 ${selectedCardInsetWidth}px ${colors.brand}`,
-    overflow: "hidden",
+    ...selectedRowHighlightStyle(),
+    ...groupedRowClipStyle("only"),
   },
   competitionsTitle: {
     color: colors.ink,

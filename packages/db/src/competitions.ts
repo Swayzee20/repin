@@ -727,6 +727,7 @@ function toSummary(input: {
     minMinutesPerDay: input.row.minMinutesPerDay,
     startsAt: input.row.startsAt.toISOString(),
     endsAt: input.row.endsAt?.toISOString() ?? null,
+    cancelledAt: input.row.cancelledAt?.toISOString() ?? null,
     timeZone: input.row.timeZone,
     state: input.state,
     approvalStatus: asApproval(input.row.approvalStatus),

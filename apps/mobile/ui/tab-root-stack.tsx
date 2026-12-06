@@ -8,7 +8,11 @@ import { tabRootChrome } from "./tab-root-header";
 import { colors } from "./theme";
 import { useStripState } from "./vertical-bar-edge";
 
-export default function TabRootStack() {
+export default function TabRootStack({
+  includeCommunityPushedScreens = false,
+}: {
+  includeCommunityPushedScreens?: boolean;
+} = {}) {
   const strip = useStripState();
   const { session } = useAuthSession();
   const { selectedGroupId, toggleWorkoutChooser } = useMainTabs();
@@ -60,10 +64,13 @@ export default function TabRootStack() {
           </Stack.Toolbar>
         ) : null}
       </Stack.Screen>
-      <Stack.Screen name="highlights" options={{ headerShown: chrome.headerShown, title: "Highlights" }} />
-      <Stack.Screen name="activity" options={{ headerShown: chrome.headerShown, title: "Activity" }} />
-      <Stack.Screen name="competitions/index" options={{ headerShown: chrome.headerShown, title: "Competitions" }} />
-      <Stack.Screen name="competitions/[competitionId]" options={{ headerShown: chrome.headerShown, title: "Competition" }} />
+      {includeCommunityPushedScreens ? (
+        <>
+          <Stack.Screen name="highlights" options={{ headerShown: chrome.headerShown, title: "Highlights" }} />
+          <Stack.Screen name="activity" options={{ headerShown: chrome.headerShown, title: "Activity" }} />
+          <Stack.Screen name="competitions" options={{ headerShown: chrome.headerShown }} />
+        </>
+      ) : null}
     </Stack>
   );
 }

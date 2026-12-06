@@ -20,11 +20,14 @@ import {
   ownPostYouTagRadius,
   ownPostYouTagStyle,
   ownPostYouTagTextStyle,
+  groupedRowClip,
+  groupedRowClipStyle,
   selectedCardInsetWidth,
+  selectedRowHighlightStyle,
   tonalFeedChipStyle,
   workoutFeedCardLabel,
 } from "./community-feed-layout";
-import { colors, fonts, type } from "./theme";
+import { colors, fonts, radii, type } from "./theme";
 
 function source(name: string) {
   return readFileSync(new URL(name, import.meta.url), "utf8");
@@ -216,4 +219,50 @@ test("compact Community scrolls the board header with the feed and restores the 
   assert.match(community, /compactAnchorRef\.current = stored/);
   assert.match(community, /restoreCompactScroll\(\)/);
   assert.match(community, /onScroll=\{\(event\) => \{\s+compactScroll\.onScroll\(event\);\s+handleBoardScroll\(event\);/);
+});
+
+test("grouped selected rows clip the inset stroke to the card radius, including first and last", () => {
+  assert.deepEqual(groupedRowClip(0, 1), "only");
+  assert.deepEqual(groupedRowClip(0, 3), "first");
+  assert.deepEqual(groupedRowClip(1, 3), "middle");
+  assert.deepEqual(groupedRowClip(2, 3), "last");
+  assert.deepEqual(groupedRowClipStyle("only"), { borderRadius: radii.lg, overflow: "hidden" });
+  assert.deepEqual(groupedRowClipStyle("first"), {
+    borderTopLeftRadius: radii.lg,
+    borderTopRightRadius: radii.lg,
+    overflow: "hidden",
+  });
+  assert.deepEqual(groupedRowClipStyle("last"), {
+    borderBottomLeftRadius: radii.lg,
+    borderBottomRightRadius: radii.lg,
+    overflow: "hidden",
+  });
+  assert.deepEqual(groupedRowClipStyle("middle"), { overflow: "hidden" });
+  assert.equal(selectedRowHighlightStyle().backgroundColor, colors.brandTint);
+  assert.equal(
+    selectedRowHighlightStyle().boxShadow,
+    `inset 0 0 0 ${selectedCardInsetWidth}px ${colors.brand}`,
+  );
+  assert.equal(radii.lg, 14);
+
+  const list = source("competitions/list.tsx");
+  assert.match(list, /groupedRowClip\(index, section\.rows\.length\)/);
+  assert.match(list, /groupedRowClipStyle\(clip\)/);
+  assert.match(list, /selectedRowHighlightStyle\(\)/);
+
+  const revamp = source("community-revamp.tsx");
+  assert.match(revamp, /groupedRowClipStyle\("only"\)/);
+  assert.match(revamp, /selectedRowHighlightStyle\(\)/);
+
+  const home = source("home.tsx");
+  assert.match(home, /groupedClip=\{groupedRowClip\(/);
+  assert.match(home, /groupedClip="only"/);
+  assert.match(home, /comingUpCard: \{ overflow: "hidden"/);
+  assert.match(home, /requestsCard: \{[\s\S]*overflow: "hidden"/);
+
+  const primitives = source("primitives.tsx");
+  assert.match(primitives, /groupedClip \? groupedRowClipStyle\(groupedClip\)/);
+
+  const composer = source("general-post-composer.tsx");
+  assert.match(composer, /crewRow: \{[\s\S]*overflow: "hidden"/);
 });
