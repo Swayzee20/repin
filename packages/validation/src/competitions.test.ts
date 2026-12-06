@@ -77,11 +77,11 @@ test("create schema accepts timed P1 payloads and rejects distance without a spo
   assert.equal(runWalk.success, true);
 });
 
-test("create schema parses races, tests, and check-in so later PRs can reuse it, but P1 only enables timed", () => {
+test("create schema parses races, tests, and check-in; P1 enables timed and check-in", () => {
   assert.equal(isKindEnabledInP1("timed"), true);
+  assert.equal(isKindEnabledInP1("checkin"), true);
   assert.equal(isKindEnabledInP1("race"), false);
   assert.equal(isKindEnabledInP1("test"), false);
-  assert.equal(isKindEnabledInP1("checkin"), false);
 
   const race = createCompetitionSchema.safeParse({
     title: "First to 30 miles",
@@ -758,4 +758,9 @@ test("error messages say crew, never group", () => {
     );
   }
   assert.match(competitionErrorMessages.competition_cap_reached, /crew/);
+  assert.match(competitionErrorMessages.checkin_not_joined, /challenge/);
+  assert.match(competitionErrorMessages.checkin_manual_disabled, /logged runs only/);
+  assert.match(competitionErrorMessages.checkin_not_allowed, /can't check in/);
+  assert.match(competitionErrorMessages.checkin_locked, /locked/);
+  assert.match(competitionErrorMessages.checkin_already_done, /already checked in/);
 });

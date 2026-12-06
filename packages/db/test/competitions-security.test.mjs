@@ -523,6 +523,66 @@ test("competitions schema, RLS, visibility, checks, and cascades", async () => {
       [cascadeCompetition],
     );
     assert.deepEqual(afterGroupDelete.rows, []);
+
+    const d7Id = crypto.randomUUID();
+    await client.query(
+      `
+        insert into competitions (
+          id, group_id, created_by, title, kind, metric, sport_filter,
+          display_unit, goal_days, auto_credit, allow_manual, time_zone,
+          starts_at, ends_at, state, approval_status
+        ) values (
+          $1, $2, $3, 'D7 check-in', 'checkin', 'checkin_days', 'run',
+          null, 5, true, true, 'America/Chicago',
+          '2026-12-01T06:00:00.000Z', '2026-12-08T05:59:59.000Z',
+          'active', 'approved'
+        )
+      `,
+      [d7Id, crew.id, ada.id],
+    );
+    await insertEntry(client, {
+      competitionId: d7Id,
+      userId: ada.id,
+      groupId: crew.id,
+    });
+    await client.query(
+      `
+        insert into competition_checkins (
+          competition_id, user_id, group_id, local_date, source
+        ) values ($1, $2, $3, '2026-12-03', 'manual')
+      `,
+      [d7Id, ada.id, crew.id],
+    );
+    assert.deepEqual(
+      await columnAs(
+        client,
+        "authenticated",
+        byron.id,
+        "select user_id from competition_checkins where competition_id = $1",
+        [d7Id],
+        "user_id",
+      ),
+      [ada.id],
+    );
+    assert.deepEqual(
+      await columnAs(
+        client,
+        "authenticated",
+        outsider.id,
+        "select user_id from competition_checkins where competition_id = $1",
+        [d7Id],
+        "user_id",
+      ),
+      [],
+    );
+    await expectDenied(
+      client,
+      "authenticated",
+      byron.id,
+      "insert into competition_checkins (competition_id, user_id, group_id, local_date, source) values ($1, $2, $3, '2026-12-04', 'manual')",
+      [d7Id, byron.id, crew.id],
+      /permission denied|row-level security/i,
+    );
   } finally {
     await client.end();
     if (globalThis.repinPool) {

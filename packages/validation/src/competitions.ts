@@ -63,12 +63,11 @@ export const COMPETITION_REQUEST_LIMIT_DAYS = 7;
 export const COMPETITION_REQUEST_LIMIT_COUNT = 3;
 
 /**
- * Create / propose / approve / resend still only allow timed.
- * Check-in is schema-valid (`kind='checkin'`, metric `checkin_days`) but is
- * not included here so no production API path can create one until PR 3.
+ * Create / propose / approve / resend allow timed and check-in.
+ * Race and test stay schema-valid but are not enabled.
  */
 export function isKindEnabledInP1(kind: CompetitionKind) {
-  return kind === "timed";
+  return kind === "timed" || kind === "checkin";
 }
 
 export function metricsForKind(kind: CompetitionKind): readonly CompetitionMetric[] {
@@ -89,6 +88,11 @@ export const competitionErrorCodes = [
   "already_settled",
   "kind_not_enabled",
   "distance_sport_required",
+  "checkin_not_allowed",
+  "checkin_locked",
+  "checkin_already_done",
+  "checkin_not_joined",
+  "checkin_manual_disabled",
 ] as const;
 
 export type CompetitionErrorCode = (typeof competitionErrorCodes)[number];
@@ -107,6 +111,11 @@ export const competitionErrorMessages: Record<CompetitionErrorCode, string> = {
   already_settled: "Results are frozen, so this can't be changed.",
   kind_not_enabled: "Races and tests aren't available yet.",
   distance_sport_required: "Distance challenges need a sport.",
+  checkin_not_allowed: "You can't check in right now.",
+  checkin_locked: "That day is locked.",
+  checkin_already_done: "You're already checked in for that day.",
+  checkin_not_joined: "Join this challenge to check in.",
+  checkin_manual_disabled: "This one counts logged runs only.",
 };
 
 export const createCompetitionSchema = z

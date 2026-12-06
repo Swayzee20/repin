@@ -70,7 +70,10 @@ import {
   lockUserGoals,
   recomputeGoalsForUser,
 } from "./goals";
-import { deleteUnapprovedCompetitionsForUser } from "./competitions";
+import {
+  deleteUnapprovedCompetitionsForUser,
+  listCheckInCreditsForSessions,
+} from "./competitions";
 
 export { checkDatabaseConnection, getDatabase, resetDatabaseConnectionForTests };
 export {
@@ -1958,15 +1961,22 @@ async function listRecentWorkouts(input: {
   }));
 
   const postIds = mapped.flatMap((post) => post.communityPostId ? [post.communityPostId] : []);
-  const [badgeMap, goalBadgeMap] = await Promise.all([
+  const [badgeMap, goalBadgeMap, checkinCredits] = await Promise.all([
     listPrBadgesForPosts(postIds),
     listGoalBadgesForPosts(postIds),
+    listCheckInCreditsForSessions({
+      groupId: input.groupId,
+      sessionIds: mapped.map((post) => post.id),
+    }),
   ]);
   return mapped.map((post) => ({
     ...post,
     kind: "workout" as const,
     prBadges: post.communityPostId ? badgeMap.get(post.communityPostId) ?? [] : [],
     goalBadges: post.communityPostId ? goalBadgeMap.get(post.communityPostId) ?? [] : [],
+    ...(checkinCredits.get(post.id)
+      ? { checkinCredit: checkinCredits.get(post.id) }
+      : {}),
   }));
 }
 
@@ -2031,7 +2041,7 @@ export async function getCommunityWorkoutDetailForMember(input: {
 
   if (!post) return null;
 
-  const [metrics, segments, movementSetRows, reactionCountRows, viewerReactionRows, prBadgeMap, goalBadgeMap] = await Promise.all([
+  const [metrics, segments, movementSetRows, reactionCountRows, viewerReactionRows, prBadgeMap, goalBadgeMap, checkinCredits] = await Promise.all([
     database
       .select({
         id: schema.workoutSessionMetrics.id,
@@ -2130,6 +2140,10 @@ export async function getCommunityWorkoutDetailForMember(input: {
       .limit(1),
     listPrBadgesForPosts([post.communityPostId]),
     listGoalBadgesForPosts([post.communityPostId]),
+    listCheckInCreditsForSessions({
+      groupId: input.groupId,
+      sessionIds: [input.workoutSessionId],
+    }),
   ]);
 
   const movements = new Map<
@@ -2254,6 +2268,7 @@ export async function getCommunityWorkoutDetailForMember(input: {
     ),
     prBadges: prBadgeMap.get(post.communityPostId) ?? [],
     goalBadges: goalBadgeMap.get(post.communityPostId) ?? [],
+    ...(checkinCredits.get(post.id) ? { checkinCredit: checkinCredits.get(post.id) } : {}),
   };
 }
 
@@ -2720,6 +2735,7 @@ export {
   competitionsEnabled,
   competitionsTablesPresent,
   CompetitionRequestError,
+  checkInForMember,
   createCompetitionForMember,
   declineCompetitionForOwner,
   deleteUnapprovedCompetitionsForUser,
@@ -2729,10 +2745,12 @@ export {
   getHomeCompetitionFields,
   joinCompetitionForMember,
   leaveCompetitionForMember,
+  listCheckInCreditsForSessions,
   listCompetitionsForMember,
   removeCompetitionEntryForMember,
   resendCompetitionRequest,
   resetCompetitionsAvailabilityCacheForTests,
+  undoCheckInForMember,
   updateCompetitionForMember,
   withdrawCompetitionRequest,
   withdrawCrewPendingCompetitions,

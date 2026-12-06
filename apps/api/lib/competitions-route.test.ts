@@ -32,13 +32,13 @@ test("competition route contract is exported for PR2", () => {
   assert.equal(typeof createCompetitionSchema.parse, "function");
   assert.equal(typeof listCompetitionsQuerySchema.parse, "function");
   assert.equal(isKindEnabledInP1("timed"), true);
+  assert.equal(isKindEnabledInP1("checkin"), true);
   assert.equal(isKindEnabledInP1("race"), false);
-  assert.equal(isKindEnabledInP1("checkin"), false);
 });
 
 test("every competitions route 404s when the flag is off and never uses 403", () => {
   const routes = collectRoutes(routeDir);
-  assert.ok(routes.length >= 10, `expected the route table, found ${routes.length}`);
+  assert.ok(routes.length >= 11, `expected the route table, found ${routes.length}`);
   for (const file of routes) {
     const source = readFileSync(file, "utf8");
     assert.match(source, /requireApplicationUser/);
@@ -105,6 +105,36 @@ test("cancel writes cancelled_at in one transaction and never opens a second poo
   assert.match(body, /cancelledAt: now/);
   assert.match(body, /database: transaction/);
   assert.equal(body.includes("listBlockedUsersForMember("), false);
+});
+
+test("check-in route posts and deletes { which } and create always writes auto_credit true", () => {
+  const checkInRoute = readFileSync(
+    new URL("../app/api/groups/[id]/competitions/[cid]/check-in/route.ts", import.meta.url),
+    "utf8",
+  );
+  assert.match(checkInRoute, /checkInRequestSchema/);
+  assert.match(checkInRoute, /checkInForMember/);
+  assert.match(checkInRoute, /undoCheckInForMember/);
+  assert.match(checkInRoute, /export async function POST/);
+  assert.match(checkInRoute, /export async function DELETE/);
+  assert.equal(checkInRoute.includes("status: 403"), false);
+  assert.match(dbCompetitions, /autoCredit: input.kind === "checkin" \? true : false/);
+  assert.match(dbCompetitions, /allowManual: input.kind === "checkin" \? input.allowManual \?\? true : true/);
+  assert.match(dbCompetitions, /snapshotCheckInProgress/);
+  assert.match(dbCompetitions, /finalRank: null/);
+  assert.match(dbCompetitions, /listCheckInCreditsForSessions/);
+  assert.match(competitionTypes, /checkinCredit\?: \{ title: string; day: number \}/);
+  assert.match(competitionTypes, /canCheckIn\?: boolean/);
+  assert.match(competitionTypes, /progress\?: HomeCompetitionCheckInProgress/);
+  const checkInStart = dbCompetitions.indexOf("export async function checkInForMember");
+  const undoStart = dbCompetitions.indexOf("export async function undoCheckInForMember");
+  const creditsStart = dbCompetitions.indexOf("export async function listCheckInCreditsForSessions");
+  assert.ok(checkInStart >= 0 && undoStart > checkInStart && creditsStart > undoStart);
+  const checkInBody = dbCompetitions.slice(checkInStart, undoStart);
+  const undoBody = dbCompetitions.slice(undoStart, creditsStart);
+  assert.equal((checkInBody.match(/getDatabase\(\)/g) ?? []).length, 1);
+  assert.equal((undoBody.match(/getDatabase\(\)/g) ?? []).length, 1);
+  assert.match(dbCompetitions, /includeStandings: approved && \(joined \|\| isCheckInKind\(input.row\)\)/);
 });
 
 test("list payload includes crew viewerRole even when every section is empty", () => {
