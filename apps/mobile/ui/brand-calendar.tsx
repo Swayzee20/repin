@@ -19,12 +19,14 @@ import { getLocalDateParts } from "./workout-form-frame";
 export function BrandCalendar({
   initialDate,
   maximumDate,
+  minimumDate,
   onChange,
   value,
 }: {
   /** Month shown when the grid mounts. The committed picker value, not the draft. */
   initialDate: Date;
   maximumDate: Date;
+  minimumDate?: Date;
   onChange: (value: Date) => void;
   value: Date;
 }) {
@@ -44,9 +46,11 @@ export function BrandCalendar({
   const selectedKey = getLocalDateParts(value).date;
   const todayKey = getLocalDateParts(today).date;
   const maximumKey = getLocalDateParts(maximumDate).date;
-  const arrows = monthArrowState(shown.year, shown.month, maximumKey);
+  const minimumKey = minimumDate ? getLocalDateParts(minimumDate).date : undefined;
+  const arrows = monthArrowState(shown.year, shown.month, maximumKey, minimumKey);
   const weeks = monthMatrix({
     maximumKey,
+    minimumKey,
     month: shown.month,
     selectedKey,
     todayKey,
@@ -60,10 +64,12 @@ export function BrandCalendar({
         <Pressable
           accessibilityLabel="Previous month"
           accessibilityRole="button"
+          accessibilityState={{ disabled: arrows.previousDisabled }}
+          disabled={arrows.previousDisabled}
           onPress={() => setShown((current) => shiftMonth(current.year, current.month, -1))}
           style={styles.arrow}
         >
-          <Chevron color={colors.brand} direction="left" />
+          <Chevron color={arrows.previousDisabled ? colors.disabledText : colors.brand} direction="left" />
         </Pressable>
         <Pressable
           accessibilityLabel="Next month"

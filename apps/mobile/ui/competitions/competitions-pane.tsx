@@ -21,7 +21,8 @@ import {
   withdrawCompetition,
 } from "../../lib/competitions-detail-api";
 import { listViewerRole, ownerDisplayNameFromList } from "../../lib/competitions-detail-state";
-import { competitionsNewHref } from "../../lib/competitions-routes";
+import { rememberCancelledCompetition } from "../../lib/competitions-flash";
+import { competitionsNewHref, navigateAfterCompetitionCancel } from "../../lib/competitions-routes";
 import { useCompetitionDetail, useCompetitionsList } from "../../lib/use-competitions";
 import { Dialog } from "../dialog";
 import { keyboardScrollProps } from "../keyboard";
@@ -140,8 +141,13 @@ export function CompetitionsCommunityHost({
         setToast(competitionsDetailCopy["TST-03"]);
       } else if (confirm.kind === "cancel") {
         const next = await cancelCompetition({ competitionId: detail.id, groupId });
-        setDetail(next);
+        rememberCancelledCompetition(groupId, next);
         setToast(competitionsDetailCopy["TST-08"]);
+        setConfirm(null);
+        setRemoveUser(null);
+        navigateAfterCompetitionCancel(router, { groupId, twoPane: true });
+        await load();
+        return;
       } else if (confirm.kind === "remove" && removeUser) {
         const next = await removeCompetitionEntry({
           competitionId: detail.id,

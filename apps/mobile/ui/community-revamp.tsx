@@ -809,14 +809,18 @@ const styles = StyleSheet.create({
   },
   competitionsRow: {
     alignItems: "center",
+    borderRadius: radii.lg,
     flexDirection: "row",
     gap: spacing.sm,
     height: communityCompetitionsRowHeight,
+    overflow: "hidden",
     paddingHorizontal: spacing.md,
   },
   competitionsPressed: {
     backgroundColor: colors.brandTint,
+    borderRadius: radii.lg,
     boxShadow: `inset 0 0 0 ${selectedCardInsetWidth}px ${colors.brand}`,
+    overflow: "hidden",
   },
   competitionsTitle: {
     color: colors.ink,

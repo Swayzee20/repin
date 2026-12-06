@@ -10,15 +10,19 @@ import {
   COMPETITION_TITLE_MAX,
   COMPETITION_WINDOW_MAX_DAYS,
   addZonedDays,
+  competitionErrorMessages,
   competitionPeriodLabel,
   competitionPresetEndsAt,
   competitionRuleLine,
-  competitionStartIsFuture,
+  competitionStartDayAllowed,
   competitionTitlePattern,
   competitionWindowInclusiveDays,
+  competitionsCopy,
   createCompetitionSchema,
   endOfZonedDay,
+  interpolateCompetitionCopy,
   startOfZonedDay,
+  zonedLocalToUtc,
   zonedParts,
   type CreateCompetitionInput,
 } from "@repin/validation";
@@ -81,6 +85,40 @@ export const competitionWindowTiles: { label: string; value: CompetitionWindow }
 
 export function defaultCompetitionStart(now: Date, timeZone: string) {
   return addZonedDays(startOfZonedDay(now, timeZone), 1, timeZone);
+}
+
+export function minCompetitionStart(now: Date, timeZone: string) {
+  return startOfZonedDay(now, timeZone);
+}
+
+/** Device-local Date whose Y/M/D matches the competition zone's calendar day. */
+export function calendarDateForZonedDay(date: Date, timeZone: string) {
+  const parts = zonedParts(date, timeZone);
+  return new Date(parts.year, parts.month - 1, parts.day);
+}
+
+export function startDateFromCalendarValue(value: Date, timeZone: string) {
+  return zonedLocalToUtc(
+    value.getFullYear(),
+    value.getMonth() + 1,
+    value.getDate(),
+    0,
+    0,
+    0,
+    timeZone,
+  );
+}
+
+export function endDateFromCalendarValue(value: Date, timeZone: string) {
+  return zonedLocalToUtc(
+    value.getFullYear(),
+    value.getMonth() + 1,
+    value.getDate(),
+    23,
+    59,
+    59,
+    timeZone,
+  );
 }
 
 export function resolvedCompetitionEndsAt(
@@ -212,8 +250,8 @@ export function validateCompetitionForm(draft: CompetitionFormDraft, timeZone: s
   const payload = competitionFormPayload(draft, timeZone);
   const parsed = createCompetitionSchema.safeParse(payload);
   if (!parsed.success) return parsed.error.issues[0]?.message ?? "Check this competition.";
-  if (!competitionStartIsFuture(new Date(payload.startsAt), now)) {
-    return "Pick a start that's still in the future.";
+  if (!competitionStartDayAllowed(new Date(payload.startsAt), now, timeZone)) {
+    return competitionErrorMessages.start_in_past;
   }
   return null;
 }
@@ -277,9 +315,13 @@ export function formatCompetitionDay(date: Date, timeZone: string) {
 
 export function formatStartsValue(date: Date, now: Date, timeZone: string, zoneAbbrev: string) {
   const start = startOfZonedDay(date, timeZone);
+  const today = startOfZonedDay(now, timeZone);
   const tomorrow = defaultCompetitionStart(now, timeZone);
+  if (start.getTime() === today.getTime()) {
+    return interpolateCompetitionCopy(competitionsCopy["FRM-13-today"], { zone: zoneAbbrev });
+  }
   if (start.getTime() === tomorrow.getTime()) {
-    return `Tomorrow, 12:00 AM ${zoneAbbrev}`;
+    return interpolateCompetitionCopy(competitionsCopy["FRM-13"], { zone: zoneAbbrev });
   }
   return `${formatCompetitionDay(date, timeZone)}, 12:00 AM ${zoneAbbrev}`;
 }

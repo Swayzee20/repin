@@ -184,6 +184,20 @@ export function uniqueCompetitionSummaries(rows: readonly CompetitionSummary[]) 
   return unique;
 }
 
+export function applyCancelledCompetitionToList(
+  list: CompetitionListResponse,
+  cancelled: CompetitionSummary,
+): CompetitionListResponse {
+  const without = (rows: CompetitionSummary[]) => rows.filter((row) => row.id !== cancelled.id);
+  return {
+    ...list,
+    cancelled: uniqueCompetitionSummaries([{ ...cancelled, state: "cancelled" }, ...list.cancelled]),
+    ended: without(list.ended),
+    live: without(list.live),
+    starting: without(list.starting),
+  };
+}
+
 export function visibleListSections(
   list: CompetitionListResponse,
   role: CompetitionViewerStatus["role"],

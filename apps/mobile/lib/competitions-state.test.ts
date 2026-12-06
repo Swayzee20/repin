@@ -16,6 +16,7 @@ import {
   pendingOwnerDetailFixture,
 } from "./competitions-fixtures";
 import {
+  applyCancelledCompetitionToList,
   approveDisabledAtCap,
   canShowApprove,
   canShowCancel,
@@ -41,7 +42,20 @@ import {
   competitionFormNotice,
   competitionFormSubmitDisabled,
   emptyCompetitionForm,
+  formatStartsValue,
+  minCompetitionStart,
+  startDateFromCalendarValue,
+  validateCompetitionForm,
 } from "./competitions-form-state";
+import {
+  clearCancelledCompetition,
+  consumeCompetitionsFlash,
+  peekCancelledCompetition,
+  rememberCancelledCompetition,
+  setCompetitionsFlash,
+} from "./competitions-flash";
+import { competitionsListHref, navigateAfterCompetitionCancel } from "./competitions-routes";
+import { getWorkoutDataRevision } from "./data-freshness";
 
 const now = new Date("2026-11-22T15:41:00.000Z");
 const zone = "America/Chicago";
@@ -244,4 +258,65 @@ test("form limit states disable submit without hiding the form", () => {
     ownerFirstName: "Josue",
     role: "owner",
   }).kind, "cap");
+});
+
+test("form allows a same-day start in the competition zone and labels it Today", () => {
+  const today = minCompetitionStart(now, zone);
+  const draft = applyCompetitionFormChange(emptyCompetitionForm(now, zone), { startsAt: today }, zone);
+  assert.equal(validateCompetitionForm(draft, zone, now), null);
+  const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1_000);
+  const tooEarly = applyCompetitionFormChange(draft, { startsAt: yesterday }, zone);
+  assert.equal(validateCompetitionForm(tooEarly, zone, now), "Pick a start that's today or later.");
+  assert.match(formatStartsValue(today, now, zone, "CST"), /^Today, 12:00 AM CST$/);
+  const fromPicker = startDateFromCalendarValue(new Date(2026, 10, 22), zone);
+  assert.equal(fromPicker.toISOString(), today.toISOString());
+});
+
+test("cancelled rows move into Cancelled immediately and flash survives navigation", () => {
+  const live = competitionsListFixture().live[0];
+  assert.ok(live);
+  const patched = applyCancelledCompetitionToList(competitionsListFixture(), live);
+  assert.equal(patched.live.some((row) => row.id === live.id), false);
+  assert.equal(patched.cancelled[0]?.id, live.id);
+  assert.equal(patched.cancelled[0]?.state, "cancelled");
+  assert.deepEqual(uniqueCompetitionSummaries([live, live]).map((row) => row.id), [live.id]);
+  const revisionBefore = getWorkoutDataRevision();
+  rememberCancelledCompetition("g1", live);
+  assert.equal(peekCancelledCompetition("g1")?.id, live.id);
+  assert.equal(peekCancelledCompetition("g2"), null);
+  assert.equal(getWorkoutDataRevision(), revisionBefore + 1);
+  setCompetitionsFlash("Competition cancelled");
+  assert.equal(consumeCompetitionsFlash(), "Competition cancelled");
+  assert.equal(consumeCompetitionsFlash(), null);
+  clearCancelledCompetition("g1");
+  assert.equal(peekCancelledCompetition("g1"), null);
+});
+
+test("cancel navigation pops to the crew list and only uses replace when the list is not in the stack", () => {
+  const href = competitionsListHref({ groupId: "g1" });
+  const dismissToCalls: unknown[] = [];
+  const replaceCalls: unknown[] = [];
+  const setParamsCalls: unknown[] = [];
+  navigateAfterCompetitionCancel({
+    dismissTo: (next) => { dismissToCalls.push(next); },
+    replace: (next) => { replaceCalls.push(next); },
+  }, { groupId: "g1", twoPane: false });
+  assert.deepEqual(dismissToCalls, [href]);
+  assert.deepEqual(replaceCalls, []);
+  navigateAfterCompetitionCancel({
+    replace: (next) => { replaceCalls.push(next); },
+  }, { groupId: "g1", twoPane: false });
+  assert.deepEqual(replaceCalls, [href]);
+  navigateAfterCompetitionCancel({
+    replace: (next) => { replaceCalls.push(next); },
+    setParams: (params) => { setParamsCalls.push(params); },
+  }, { groupId: "g1", twoPane: true });
+  assert.deepEqual(setParamsCalls, [{
+    competitionId: "",
+    groupId: "g1",
+    pane: "competitions",
+    post: "",
+    section: "",
+  }]);
+  assert.equal(replaceCalls.length, 1);
 });

@@ -44,12 +44,14 @@ function emptyCell(key: string): MonthCell {
  */
 export function monthMatrix({
   maximumKey,
+  minimumKey,
   month,
   selectedKey,
   todayKey,
   year,
 }: {
   maximumKey: string;
+  minimumKey?: string;
   month: number;
   selectedKey: string;
   todayKey: string;
@@ -65,7 +67,7 @@ export function monthMatrix({
     const key = localCalendarKey(year, month, day);
     cells.push({
       date: new Date(year, month, day),
-      disabled: key > maximumKey,
+      disabled: (minimumKey != null && key < minimumKey) || key > maximumKey,
       inMonth: true,
       key,
       selected: key === selectedKey,
@@ -84,10 +86,17 @@ export function monthMatrix({
   return weeks;
 }
 
-export function monthArrowState(shownYear: number, shownMonth: number, maximumKey: string) {
+export function monthArrowState(
+  shownYear: number,
+  shownMonth: number,
+  maximumKey: string,
+  minimumKey?: string,
+) {
   return {
     nextDisabled: nextMonthDisabled(shownYear, shownMonth, maximumKey),
-    previousDisabled: false as const,
+    previousDisabled: minimumKey
+      ? previousMonthDisabled(shownYear, shownMonth, minimumKey)
+      : false,
   };
 }
 
@@ -98,6 +107,15 @@ export function nextMonthDisabled(shownYear: number, shownMonth: number, maximum
   const maxYear = Number(match[1]);
   const maxMonth = Number(match[2]) - 1;
   return shownYear * 12 + shownMonth >= maxYear * 12 + maxMonth;
+}
+
+/** Previous stops on the month that contains minimumDate. */
+export function previousMonthDisabled(shownYear: number, shownMonth: number, minimumKey: string) {
+  const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(minimumKey);
+  if (!match) return false;
+  const minYear = Number(match[1]);
+  const minMonth = Number(match[2]) - 1;
+  return shownYear * 12 + shownMonth <= minYear * 12 + minMonth;
 }
 
 export function shiftMonth(year: number, month: number, delta: number) {

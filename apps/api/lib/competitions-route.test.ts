@@ -80,6 +80,14 @@ test("list GET passes open/ended into the db helper so cancelled is not returned
   assert.match(dbCompetitions, /empty\.cancelled = \[\]/);
 });
 
+test("create and approve treat today as allowed using the competition time zone, not a timestamp", () => {
+  assert.match(dbCompetitions, /assertStartDayAllowed/);
+  assert.match(dbCompetitions, /competitionStartDayHasPassed/);
+  assert.equal(dbCompetitions.includes("new Date(input.data.startsAt).getTime() <= now.getTime()"), false);
+  assert.equal(dbCompetitions.includes("now.getTime() >= row.startsAt.getTime()"), false);
+  assert.match(listRoute, /parseCreateCompetition/);
+});
+
 test("cancel writes cancelled_at in one transaction and never opens a second pool connection", () => {
   const start = dbCompetitions.indexOf("export async function cancelCompetitionForMember");
   const end = dbCompetitions.indexOf("export async function removeCompetitionEntryForMember");
