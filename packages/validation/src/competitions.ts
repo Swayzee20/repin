@@ -92,7 +92,7 @@ export const competitionErrorMessages: Record<CompetitionErrorCode, string> = {
     "You already have a request waiting. You can send another once it's decided or withdrawn.",
   request_limit_week:
     "You've sent 3 requests in the last 7 days. You can send another on {day}.",
-  start_in_past: "Pick a start that's still in the future.",
+  start_in_past: "Pick a start that's today or later.",
   join_closed: "Joining closed 24 hours after it started.",
   already_removed: "Your entry was removed. You can't rejoin this competition.",
   not_pending: "This request is no longer waiting for approval.",
@@ -208,14 +208,27 @@ export const listCompetitionsQuerySchema = z
 
 export type CreateCompetitionInput = z.infer<typeof createCompetitionSchema>;
 
-export function competitionStartIsFuture(startsAt: Date, now: Date) {
-  return startsAt.getTime() > now.getTime();
+/** True when the start calendar day is today or later in the competition time zone. */
+export function competitionStartDayAllowed(startsAt: Date, now: Date, timeZone: string) {
+  return startOfZonedDay(startsAt, timeZone).getTime()
+    >= startOfZonedDay(now, timeZone).getTime();
+}
+
+/** True once the start calendar day is over in the competition time zone. */
+export function competitionStartDayHasPassed(startsAt: Date, now: Date, timeZone: string) {
+  return startOfZonedDay(now, timeZone).getTime()
+    > startOfZonedDay(startsAt, timeZone).getTime();
+}
+
+/** @deprecated Use competitionStartDayAllowed. Kept as a day-granularity alias. */
+export function competitionStartIsFuture(startsAt: Date, now: Date, timeZone: string) {
+  return competitionStartDayAllowed(startsAt, now, timeZone);
 }
 
 export function parseCreateCompetition(input: unknown, now: Date) {
   const parsed = createCompetitionSchema.safeParse(input);
   if (!parsed.success) return parsed;
-  if (!competitionStartIsFuture(new Date(parsed.data.startsAt), now)) {
+  if (!competitionStartDayAllowed(new Date(parsed.data.startsAt), now, parsed.data.timeZone)) {
     return {
       success: false as const,
       error: {

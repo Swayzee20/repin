@@ -22,6 +22,7 @@ import {
   COMPETITION_REQUEST_LIMIT_DAYS,
   competitionCountdown,
   competitionErrorMessages,
+  competitionStartDayHasPassed,
   formatCompetitionDateRange,
   formatZonedYmd,
   isKindEnabledInP1,
@@ -124,6 +125,10 @@ function conflict(code: keyof typeof competitionErrorMessages, message?: string)
       ? 400
       : 409,
   );
+}
+
+function assertStartDayAllowed(startsAt: Date, now: Date, timeZone: string) {
+  if (competitionStartDayHasPassed(startsAt, now, timeZone)) throw conflict("start_in_past");
 }
 
 function isPendingUniqueViolation(error: unknown): boolean {
@@ -313,15 +318,17 @@ async function expirePendingInCrew(database: DatabaseTransaction, groupId: strin
       id: schema.competitions.id,
       approvalStatus: schema.competitions.approvalStatus,
       startsAt: schema.competitions.startsAt,
+      timeZone: schema.competitions.timeZone,
     })
     .from(schema.competitions)
     .where(and(
       eq(schema.competitions.groupId, groupId),
       eq(schema.competitions.approvalStatus, "pending"),
-      lte(schema.competitions.startsAt, now),
     ))
     .for("update");
+  let expired = 0;
   for (const row of rows) {
+    if (!competitionStartDayHasPassed(row.startsAt, now, row.timeZone)) continue;
     await database
       .update(schema.competitions)
       .set({
@@ -332,8 +339,9 @@ async function expirePendingInCrew(database: DatabaseTransaction, groupId: strin
         eq(schema.competitions.id, row.id),
         eq(schema.competitions.approvalStatus, "pending"),
       ));
+    expired += 1;
   }
-  return rows.length;
+  return expired;
 }
 
 async function expireOneIfNeeded(
@@ -341,7 +349,9 @@ async function expireOneIfNeeded(
   row: CompetitionRow,
   now: Date,
 ) {
-  if (row.approvalStatus !== "pending" || now.getTime() < row.startsAt.getTime()) return row;
+  if (row.approvalStatus !== "pending" || !competitionStartDayHasPassed(row.startsAt, now, row.timeZone)) {
+    return row;
+  }
   const [updated] = await database
     .update(schema.competitions)
     .set({ approvalStatus: "expired", updatedAt: now })
@@ -631,7 +641,8 @@ function viewerAbilities(input: {
     canLeave: joined && beforeSettlement,
     canCancel: approved && beforeSettlement && (isOwner || isCreator),
     canRemove: approved && beforeSettlement && (isOwner || isCreator),
-    canApprove: pending && isOwner && input.now.getTime() < input.row.startsAt.getTime(),
+    canApprove: pending && isOwner
+      && !competitionStartDayHasPassed(input.row.startsAt, input.now, input.row.timeZone),
     canDecline: pending && isOwner,
     canWithdraw: pending && isCreator,
     canEdit: (pending && isCreator) || (approved && (isOwner || isCreator)),
@@ -911,6 +922,17 @@ function insertValues(input: CreateCompetitionInput, extra: {
 }) {
   const startsAt = new Date(input.startsAt);
   const endsAt = input.endsAt ? new Date(input.endsAt) : null;
+  const creditClosesAt = competitionCreditClosesAt(endsAt);
+  const state = extra.approvalStatus === "approved"
+    ? deriveCompetitionState({
+      now: extra.now,
+      startsAt,
+      endsAt,
+      creditClosesAt,
+      cancelledAt: null,
+      settledAt: null,
+    })
+    : "scheduled" as const;
   return {
     groupId: extra.groupId,
     createdBy: extra.createdBy,
@@ -928,8 +950,8 @@ function insertValues(input: CreateCompetitionInput, extra: {
     startsAt,
     endsAt,
     joinClosesAt: competitionJoinClosesAt(startsAt),
-    creditClosesAt: competitionCreditClosesAt(endsAt),
-    state: "scheduled" as const,
+    creditClosesAt,
+    state,
     approvalStatus: extra.approvalStatus,
     requestedAt: extra.now,
     decidedAt: extra.decidedAt,
@@ -948,7 +970,7 @@ export async function createCompetitionForMember(input: {
   if (!await competitionsAvailable()) return null;
   const now = input.now ?? new Date();
   if (!isKindEnabledInP1(input.data.kind)) throw conflict("kind_not_enabled");
-  if (new Date(input.data.startsAt).getTime() <= now.getTime()) throw conflict("start_in_past");
+  assertStartDayAllowed(new Date(input.data.startsAt), now, input.data.timeZone);
   try {
     return await getDatabase().transaction(async (transaction) => {
       const membership = await requireOpenCrewMember(transaction, input);
@@ -1179,7 +1201,7 @@ export async function updateCompetitionForMember(input: {
       if (!isCreator) return null;
       if (!("kind" in input.data)) return null;
       if (!isKindEnabledInP1(input.data.kind)) throw conflict("kind_not_enabled");
-      if (new Date(input.data.startsAt).getTime() <= now.getTime()) throw conflict("start_in_past");
+      assertStartDayAllowed(new Date(input.data.startsAt), now, input.data.timeZone);
       const values = insertValues(input.data, {
         groupId: input.groupId,
         createdBy: input.userId,
@@ -1273,7 +1295,7 @@ export async function approveCompetitionForOwner(input: {
       }
       return null;
     }
-    if (now.getTime() >= row.startsAt.getTime()) {
+    if (competitionStartDayHasPassed(row.startsAt, now, row.timeZone)) {
       await transaction
         .update(schema.competitions)
         .set({ approvalStatus: "expired", updatedAt: now })
@@ -1285,12 +1307,21 @@ export async function approveCompetitionForOwner(input: {
     }
     const openCount = await countOpenApproved(transaction, input.groupId, now);
     if (openCount >= COMPETITION_OPEN_CAP) throw conflict("competition_cap_reached");
+    const nextState = deriveCompetitionState({
+      now,
+      startsAt: row.startsAt,
+      endsAt: row.endsAt,
+      creditClosesAt: row.creditClosesAt,
+      cancelledAt: row.cancelledAt,
+      settledAt: row.settledAt,
+    });
     const [updated] = await transaction
       .update(schema.competitions)
       .set({
         approvalStatus: "approved",
         decidedAt: now,
         decidedBy: input.userId,
+        state: nextState,
         updatedAt: now,
       })
       .where(and(
@@ -1439,7 +1470,7 @@ export async function resendCompetitionRequest(input: {
   if (!await competitionsAvailable()) return null;
   const now = input.now ?? new Date();
   if (!isKindEnabledInP1(input.data.kind)) throw conflict("kind_not_enabled");
-  if (new Date(input.data.startsAt).getTime() <= now.getTime()) throw conflict("start_in_past");
+  assertStartDayAllowed(new Date(input.data.startsAt), now, input.data.timeZone);
   try {
     return await getDatabase().transaction(async (transaction) => {
       const membership = await requireOpenCrewMember(transaction, input);

@@ -50,6 +50,47 @@ function session(overrides: Partial<CompetitionCreditSession> = {}): Competition
   };
 }
 
+test("same-day start uses midnight as the window and join time as credit start", () => {
+  const createdAt = new Date("2026-11-23T18:00:00.000Z");
+  const later = new Date("2026-11-23T20:00:00.000Z");
+  const sameDay = {
+    startsAt,
+    endsAt,
+    creditClosesAt,
+    joinedAt: createdAt,
+  };
+  assert.equal(deriveCompetitionState({
+    now: createdAt,
+    startsAt,
+    endsAt,
+    creditClosesAt,
+    cancelledAt: null,
+    settledAt: null,
+  }), "active");
+  assert.equal(
+    isCompetitionSessionAdmitted(
+      session({
+        occurredAt: new Date("2026-11-23T12:00:00.000Z"),
+        createdAt: new Date("2026-11-23T12:30:00.000Z"),
+      }),
+      sameDay,
+      later,
+    ),
+    false,
+  );
+  assert.equal(
+    isCompetitionSessionAdmitted(
+      session({
+        occurredAt: new Date("2026-11-23T18:30:00.000Z"),
+        createdAt: new Date("2026-11-23T18:45:00.000Z"),
+      }),
+      sameDay,
+      later,
+    ),
+    true,
+  );
+});
+
 test("admission requires occurred_at at or after max(start, joined) and created_at at or after join", () => {
   assert.equal(isCompetitionSessionAdmitted(session(), window, nowDuring), true);
   assert.equal(

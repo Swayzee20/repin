@@ -68,6 +68,28 @@ test("August 2026 has 6 weeks", () => {
   assert.equal(weeks[5]?.[2]?.inMonth, false);
 });
 
+test("days before a minimum local date are disabled and today stays enabled", () => {
+  const october = {
+    maximumKey: "2026-10-31",
+    minimumKey: "2026-10-15",
+    month: 9,
+    selectedKey: "2026-10-15",
+    todayKey: "2026-10-15",
+    year: 2026,
+  };
+  const weeks = monthMatrix(october);
+  const today = weeks.flat().find((item) => item.key === "2026-10-15");
+  const yesterday = weeks.flat().find((item) => item.key === "2026-10-14");
+  const later = weeks.flat().find((item) => item.key === "2026-10-16");
+  assert.equal(today?.disabled, false);
+  assert.equal(today?.today, true);
+  assert.equal(yesterday?.disabled, true);
+  assert.equal(later?.disabled, false);
+  const arrows = monthArrowState(2026, 9, "2026-10-31", "2026-10-15");
+  assert.equal(arrows.previousDisabled, true);
+  assert.equal(monthArrowState(2026, 10, "2026-12-31", "2026-10-15").previousDisabled, false);
+});
+
 test("days after the maximum local date are disabled and today is marked by Y/M/D", () => {
   const october = {
     maximumKey: "2026-10-15",

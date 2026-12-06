@@ -9,6 +9,8 @@ import {
   competitionErrorMessages,
   competitionPresetEndsAt,
   competitionRuleLine,
+  competitionStartDayAllowed,
+  competitionStartDayHasPassed,
   competitionStartIsFuture,
   competitionTitlePattern,
   competitionWindowInclusiveDays,
@@ -204,9 +206,9 @@ test("minMinutesPerDay is only valid for active_days", () => {
   assert.equal(onWorkouts.success, false);
 });
 
-test("startsAt must be in the future against a fixture now, never the wall clock", () => {
+test("startsAt may be today in the competition zone against a fixture now, never the wall clock", () => {
   const now = chicagoLocal(2026, 11, 22, 12, 0, 0);
-  const past = parseCreateCompetition({
+  const today = parseCreateCompetition({
     title: "Most miles · Nov",
     kind: "timed",
     metric: "distance",
@@ -216,7 +218,22 @@ test("startsAt must be in the future against a fixture now, never the wall clock
     endsAt: chicagoLocal(2026, 11, 28, 23, 59, 59).toISOString(),
     timeZone: chicago,
   }, now);
-  assert.equal(past.success, false);
+  assert.equal(today.success, true);
+
+  const yesterday = parseCreateCompetition({
+    title: "Most miles · Nov",
+    kind: "timed",
+    metric: "distance",
+    sportFilter: "run",
+    displayUnit: "mi",
+    startsAt: chicagoLocal(2026, 11, 21, 0, 0, 0).toISOString(),
+    endsAt: chicagoLocal(2026, 11, 28, 23, 59, 59).toISOString(),
+    timeZone: chicago,
+  }, now);
+  assert.equal(yesterday.success, false);
+  if (!yesterday.success) {
+    assert.equal(yesterday.error.issues[0]?.message, competitionErrorMessages.start_in_past);
+  }
 
   const future = parseCreateCompetition({
     title: "Most miles · Nov",
@@ -229,7 +246,26 @@ test("startsAt must be in the future against a fixture now, never the wall clock
     timeZone: chicago,
   }, now);
   assert.equal(future.success, true);
-  assert.equal(competitionStartIsFuture(chicagoLocal(2026, 11, 23, 0, 0, 0), now), true);
+  assert.equal(competitionStartIsFuture(chicagoLocal(2026, 11, 23, 0, 0, 0), now, chicago), true);
+  assert.equal(competitionStartDayAllowed(chicagoLocal(2026, 11, 22, 0, 0, 0), now, chicago), true);
+});
+
+test("today vs tomorrow follows the competition zone around midnight, not UTC", () => {
+  const startToday = chicagoLocal(2026, 11, 22, 0, 0, 0);
+  const justBeforeMidnight = chicagoLocal(2026, 11, 22, 23, 59, 59);
+  const chicagoMidnightNext = chicagoLocal(2026, 11, 23, 0, 0, 0);
+  const utcMidnightNext = new Date("2026-11-23T00:00:00.000Z");
+
+  assert.equal(competitionStartDayAllowed(startToday, justBeforeMidnight, chicago), true);
+  assert.equal(competitionStartDayHasPassed(startToday, justBeforeMidnight, chicago), false);
+  assert.equal(competitionStartDayAllowed(startToday, chicagoMidnightNext, chicago), false);
+  assert.equal(competitionStartDayHasPassed(startToday, chicagoMidnightNext, chicago), true);
+  assert.equal(competitionStartDayAllowed(startToday, utcMidnightNext, chicago), true);
+  assert.equal(competitionStartDayHasPassed(startToday, utcMidnightNext, chicago), false);
+
+  const tokyoNow = zonedLocalToUtc(2026, 11, 23, 10, 0, 0, tokyo);
+  assert.equal(competitionStartDayAllowed(startToday, tokyoNow, chicago), true);
+  assert.equal(competitionStartDayAllowed(startToday, tokyoNow, tokyo), false);
 });
 
 test("edit schema allows anything while pending and only the title after approval", () => {

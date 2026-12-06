@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   applyCompetitionFormChange,
+  calendarDateForZonedDay,
   competitionDistanceSports,
   competitionFormNotice,
   competitionFormRuleLine,
@@ -28,14 +29,17 @@ import {
   competitionUnitTiles,
   competitionWindowTiles,
   competitionWorkoutSports,
+  endDateFromCalendarValue,
   formatEndsValue,
   formatStartsValue,
   maxCustomEndDate,
+  minCompetitionStart,
   showsCustomEnds,
   showsDailyMinimum,
   showsSportField,
   showsUnitField,
   sportFieldOptional,
+  startDateFromCalendarValue,
   zoneAbbreviation,
   type CompetitionFormDraft,
   type CompetitionFormLimits,
@@ -228,6 +232,9 @@ export function CompetitionForm({
   const calendarMax = calendar === "ends"
     ? maxCustomEndDate(draft.startsAt, timeZone)
     : new Date(now.getFullYear() + 2, 11, 31);
+  const calendarMin = calendar === "starts"
+    ? calendarDateForZonedDay(minCompetitionStart(now, timeZone), timeZone)
+    : calendarDateForZonedDay(draft.startsAt, timeZone);
 
   return (
     <KeyboardAvoidingView
@@ -283,15 +290,13 @@ export function CompetitionForm({
           <BrandCalendar
             initialDate={calendar === "starts" ? draft.startsAt : draft.endsAt}
             maximumDate={calendarMax}
+            minimumDate={calendarMin}
             onChange={(value) => {
               if (calendar === "starts") {
-                const next = new Date(value);
-                next.setHours(0, 0, 0, 0);
-                set({ startsAt: next });
-              } else if (value.getTime() >= draft.startsAt.getTime()) {
-                const next = new Date(value);
-                next.setHours(23, 59, 59, 0);
-                set({ endsAt: next });
+                set({ startsAt: startDateFromCalendarValue(value, timeZone) });
+              } else {
+                const next = endDateFromCalendarValue(value, timeZone);
+                if (next.getTime() >= draft.startsAt.getTime()) set({ endsAt: next });
               }
               setCalendar(null);
             }}

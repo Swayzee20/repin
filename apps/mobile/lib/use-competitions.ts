@@ -5,7 +5,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { deviceTimeZone, listCompetitions } from "./competitions-api";
 import { getCompetitionDetail, isCompetitionNotFound } from "./competitions-detail-api";
-import { mergeListResponses } from "./competitions-detail-state";
+import { applyCancelledCompetitionToList, mergeListResponses } from "./competitions-detail-state";
+import {
+  clearCancelledCompetition,
+  peekCancelledCompetition,
+} from "./competitions-flash";
 import {
   competitionsEmptyListFixture,
   competitionsListFixture,
@@ -42,7 +46,13 @@ export function useCompetitionsList(groupId: string | null) {
     }
     const workoutRevision = getWorkoutDataRevision();
     const key = `competitions:${groupId}:${timeZone}`;
-    if (listRef.current && isFresh(lastSuccessfulLoad.current, key, workoutRevision)) return;
+    const pendingCancel = peekCancelledCompetition(groupId);
+    if (pendingCancel && listRef.current) {
+      setList(applyCancelledCompetitionToList(listRef.current, pendingCancel));
+    }
+    if (listRef.current && !pendingCancel && isFresh(lastSuccessfulLoad.current, key, workoutRevision)) {
+      return;
+    }
     const current = generation.current + 1;
     generation.current = current;
     setState((previous) => (listRef.current ? previous : "loading"));
@@ -52,7 +62,14 @@ export function useCompetitionsList(groupId: string | null) {
         listCompetitions({ groupId, state: "ended", timeZone }),
       ]);
       if (generation.current !== current) return;
-      setList(mergeListResponses(open, ended));
+      const merged = mergeListResponses(open, ended);
+      const cancelled = peekCancelledCompetition(groupId);
+      if (cancelled && !merged.cancelled.some((row) => row.id === cancelled.id)) {
+        setList(applyCancelledCompetitionToList(merged, cancelled));
+      } else {
+        setList(merged);
+        if (cancelled) clearCancelledCompetition(groupId);
+      }
       lastSuccessfulLoad.current = {
         key,
         loadedAt: Date.now(),

@@ -184,6 +184,43 @@ test("competition API authorization, privacy, settlement, limits, flag, and fail
       (error) => error.code === "start_in_past",
     );
 
+    const todayStart = "2026-12-10T06:00:00.000Z";
+    const ownerToday = await db.createCompetitionForMember({
+      userId: ada.id,
+      groupId: firstCrew.id,
+      data: payload({ title: "Owner today", startsAt: todayStart }),
+      now: NOW,
+    });
+    assert.equal(ownerToday.approvalStatus, "approved");
+    assert.equal(ownerToday.state, "active");
+    const homeToday = await db.getHomeCompetitionFields({
+      groupId: firstCrew.id,
+      viewerUserId: ada.id,
+      isOwner: true,
+      now: NOW,
+    });
+    assert.equal(
+      homeToday.competitions?.some((row) => row.id === ownerToday.id && row.state === "active"),
+      true,
+    );
+
+    const proposeToday = await db.createCompetitionForMember({
+      userId: sam.id,
+      groupId: crew.id,
+      data: payload({ title: "Propose today", startsAt: todayStart }),
+      now: NOW,
+    });
+    assert.equal(proposeToday.approvalStatus, "pending");
+    const listedSameDay = await db.listCompetitionsForMember({
+      userId: ada.id, groupId: crew.id, now: NOW,
+    });
+    assert.equal(listedSameDay.requests.some((row) => row.id === proposeToday.id), true);
+    const approvedSameDay = await db.approveCompetitionForOwner({
+      userId: ada.id, groupId: crew.id, competitionId: proposeToday.id, now: NOW,
+    });
+    assert.equal(approvedSameDay.approvalStatus, "approved");
+    assert.equal(approvedSameDay.state, "active");
+
     const approved = await db.approveCompetitionForOwner({
       userId: ada.id, groupId: crew.id, competitionId: created.id, now: NOW,
     });
@@ -206,7 +243,7 @@ test("competition API authorization, privacy, settlement, limits, flag, and fail
     ]);
     assert.equal(raced.filter((item) => item && item.approvalStatus === "approved").length, 2);
 
-    const afterStart = new Date("2026-12-20T12:00:00.000Z");
+    const afterStart = new Date("2026-12-21T06:00:00.000Z");
     const lateRequest = await db.createCompetitionForMember({
       userId: byron.id,
       groupId: crew.id,

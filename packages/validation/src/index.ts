@@ -250,6 +250,8 @@ export {
   competitionPresetEndsAt,
   competitionRuleLine,
   competitionSportFilterSchema,
+  competitionStartDayAllowed,
+  competitionStartDayHasPassed,
   competitionStartIsFuture,
   competitionStateSchema,
   competitionTitlePattern,

@@ -6,7 +6,7 @@ export const competitionsDetailCopy = {
   "REV-02": "Competition request",
   "REV-03": "Waiting for {owner} to approve.",
   "REV-03b": "Waiting for your approval.",
-  "REV-04": "You can edit or withdraw it while it waits. If it isn’t approved by the start time, it expires.",
+  "REV-04": "You can edit or withdraw it while it waits. If it isn’t approved by the start date, it expires.",
   "REV-05": "Edit request",
   "REV-06": "Withdraw request",
   "REV-07": "Not approved.",

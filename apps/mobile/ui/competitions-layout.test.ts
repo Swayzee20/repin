@@ -37,6 +37,11 @@ test("Community competitions row sits 8 pt under entry row D and 12 pt above the
   assert.match(revamp, /export const communityCompetitionsRowGap = spacing\.sm/);
   assert.match(revamp, /export function CommunityCompetitionsRow/);
   assert.match(revamp, /communityCompetitionsRowHeight/);
+  assert.match(revamp, /competitionsRow: \{[\s\S]*borderRadius: radii\.lg/);
+  assert.match(revamp, /competitionsPressed: \{[\s\S]*borderRadius: radii\.lg/);
+  assert.match(revamp, /competitionsRow: \{[\s\S]*overflow: "hidden"/);
+  const homeUi = source("./home.tsx");
+  assert.equal(homeUi.includes("comingUpCard") && homeUi.includes("selectedCardInsetWidth"), false);
   assert.match(revamp, /ownPostYouTagTextStyle/);
   assert.match(revamp, /tonalFeedChipStyle/);
   assert.match(revamp, /competitionsShown === true/);
@@ -90,6 +95,38 @@ test("pushed competitions list and detail clear the transparent native title lik
   const detailApi = source("../lib/competitions-detail-api.ts");
   assert.match(detailApi, /suffix: "\/cancel"/);
   assert.match(detailApi, /stale: true, suffix: "\/cancel"/);
+  const flash = source("../lib/competitions-flash.ts");
+  const routes = source("../lib/competitions-routes.ts");
+  const competitionForm = source("./competitions/form.tsx");
+  assert.match(flash, /markWorkoutDataStale/);
+  assert.match(flash, /rememberCancelledCompetition/);
+  assert.match(routes, /export function navigateAfterCompetitionCancel/);
+  assert.match(routes, /dismissTo/);
+  assert.match(detail, /navigateAfterCompetitionCancel\(router, \{ groupId, twoPane: false \}\)/);
+  assert.match(detail, /setCompetitionsFlash/);
+  assert.match(detail, /rememberCancelledCompetition/);
+  const cancelBlock = detail.slice(
+    detail.indexOf('confirm.kind === "cancel"'),
+    detail.indexOf("catch (actionError)"),
+  );
+  assert.match(cancelBlock, /navigateAfterCompetitionCancel/);
+  assert.equal(detail.slice(detail.indexOf("catch (actionError)")).includes("navigateAfterCompetitionCancel"), false);
+  assert.match(list, /consumeCompetitionsFlash/);
+  assert.match(list, /CompetitionsToast/);
+  assert.match(pane, /navigateAfterCompetitionCancel\(router, \{ groupId, twoPane: true \}\)/);
+  assert.equal(pane.slice(pane.indexOf("catch (actionError)")).includes("navigateAfterCompetitionCancel"), false);
+  const home = source("../app/(tabs)/(home)/index.tsx");
+  const community = source("../app/(tabs)/community/index.tsx");
+  assert.match(home, /getWorkoutDataRevision/);
+  assert.match(home, /isFresh\(/);
+  assert.match(community, /getWorkoutDataRevision/);
+  assert.match(community, /isFresh\(/);
+  assert.match(community, /competitionCount/);
+  assert.match(competitionForm, /minimumDate=\{calendarMin\}/);
+  assert.match(competitionForm, /startDateFromCalendarValue/);
+  assert.match(competitionForm, /minCompetitionStart/);
+  assert.match(hook, /peekCancelledCompetition/);
+  assert.match(hook, /applyCancelledCompetitionToList/);
   const host = source("./competitions/competitions-pane.tsx");
   assert.match(host, /await load\(\)/);
   const pushedDetail = source("../app/(tabs)/community/competitions/[competitionId].tsx");
@@ -160,6 +197,7 @@ test("production competition screens never hardcode a person's name", () => {
     "../lib/use-competitions.ts",
     "../lib/competitions-form-state.ts",
     "../lib/competitions-detail-state.ts",
+    "../lib/competitions-flash.ts",
   ];
   for (const path of files) {
     const code = source(path);

@@ -1,12 +1,13 @@
 import { competitionsCopy } from "@repin/validation";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { communityContextOpensPushed } from "../../../../lib/community-revamp-layout";
 import { readCommunityPostParam } from "../../../../lib/community-selection";
+import { consumeCompetitionsFlash } from "../../../../lib/competitions-flash";
 import { listViewerRole, ownerDisplayNameFromList } from "../../../../lib/competitions-detail-state";
 import {
   competitionsCommunityParams,
@@ -15,6 +16,7 @@ import {
 } from "../../../../lib/competitions-routes";
 import { useCompetitionsList } from "../../../../lib/use-competitions";
 import { CompetitionsList } from "../../../../ui/competitions/list";
+import { CompetitionsToast } from "../../../../ui/competitions/toast";
 import { keyboardScrollProps } from "../../../../ui/keyboard";
 import { tabScreenTopStyle, useLayoutMode, WideColumn } from "../../../../ui/layout";
 import { useMainTabs } from "../../../../ui/main-tabs-context";
@@ -50,6 +52,12 @@ export default function CompetitionsListRoute() {
   });
   const { list, load, staleAt, state } = useCompetitionsList(groupId);
   const now = new Date();
+  const [toast, setToast] = useState<string | null>(null);
+
+  useFocusEffect(useCallback(() => {
+    const flash = consumeCompetitionsFlash();
+    if (flash) setToast(flash);
+  }, []));
 
   useEffect(() => {
     if (communityContextOpensPushed(mode)) return;
@@ -113,6 +121,7 @@ export default function CompetitionsListRoute() {
           </WideColumn>
           </View>
         </SafeAreaView>
+        <CompetitionsToast message={toast ?? ""} onClear={() => setToast(null)} visible={Boolean(toast)} />
       </View>
     </>
   );
