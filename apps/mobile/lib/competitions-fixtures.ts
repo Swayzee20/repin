@@ -208,6 +208,7 @@ export function competitionsMemberListFixture(): CompetitionListResponse {
         title: "Most workouts · Nov",
         state: "cancelled",
         approvalStatus: "approved",
+        cancelledAt: "2026-11-22T23:18:00.000Z",
         viewer: viewer({ role: "member", joined: true, canLeave: false, canJoin: false }),
       }),
     ],

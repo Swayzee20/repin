@@ -101,8 +101,10 @@ test("Community board uses the approved header, entry rows, reaction pills, and 
   assert.match(homeScreen, /onSeeAll/);
   assert.match(homeScreen, /\/community\/highlights/);
   assert.equal(stack.includes('name="progress"'), false);
+  assert.match(stack, /includeCommunityPushedScreens/);
   assert.match(stack, /name="highlights"/);
   assert.match(stack, /name="activity"/);
+  assert.match(source("../app/(tabs)/community/_layout.tsx"), /includeCommunityPushedScreens/);
   assert.equal("progress" in communityRevampCopy, false);
   assert.equal(REACTION_PILL_ZERO_WIDTH, 36);
   assert.equal(REACTION_PILL_ONE_DIGIT_WIDTH, 50.4);

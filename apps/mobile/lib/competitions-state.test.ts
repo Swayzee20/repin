@@ -42,6 +42,7 @@ import {
   competitionFormNotice,
   competitionFormSubmitDisabled,
   emptyCompetitionForm,
+  formatCompetitionDay,
   formatStartsValue,
   minCompetitionStart,
   startDateFromCalendarValue,
@@ -96,8 +97,32 @@ test("list subtitles cover live, starting, requests, removed, and cancelled", ()
   );
   const member = competitionsMemberListFixture();
   assert.equal(listRowSubtitle(member.live[0]!, now, "live"), "Your entry was removed");
-  assert.match(listRowSubtitle(member.cancelled[0]!, now, "cancelled"), /Cancelled ·/);
+  assert.equal(listRowSubtitle(member.cancelled[0]!, now, "cancelled"), "Cancelled · Nov 22");
   assert.equal(listRowSubtitle(member.myRequests[0]!, now, "myRequests"), "Waiting for approval · starts Dec 1");
+});
+
+test("cancelled subtitle uses cancelledAt in the competition zone, not startsAt or UTC", () => {
+  const eveningCt = "2026-12-07T00:18:00.000Z";
+  const startsDec7 = "2026-12-07T06:00:00.000Z";
+  const row = competitionSummaryFixture({
+    cancelledAt: eveningCt,
+    startsAt: startsDec7,
+    state: "cancelled",
+    timeZone: zone,
+  });
+  assert.equal(listRowSubtitle(row, now, "cancelled"), "Cancelled · Dec 6");
+  assert.equal(formatCompetitionDay(new Date(eveningCt), zone), "Dec 6");
+  assert.equal(formatCompetitionDay(new Date(eveningCt), "UTC"), "Dec 7");
+  assert.equal(formatCompetitionDay(new Date(startsDec7), zone), "Dec 7");
+  const missingCancelledAt = competitionSummaryFixture({
+    startsAt: startsDec7,
+    state: "cancelled",
+    timeZone: zone,
+  });
+  assert.equal(
+    listRowSubtitle(missingCancelledAt, new Date(eveningCt), "cancelled"),
+    "Cancelled · Dec 6",
+  );
 });
 
 test("owner first name comes from the list payload, not a hardcoded person", () => {
@@ -150,6 +175,11 @@ test("merge and list grouping keep one row when the same cancelled id appears tw
   assert.deepEqual(sections.map((section) => section.key), ["cancelled"]);
   assert.equal(sections[0]?.rows.length, 1);
   assert.equal(sections[0]?.rows[0]?.id, "comp-cancelled-week");
+  const twoIds = uniqueCompetitionSummaries([
+    cancelled,
+    { ...cancelled, id: "comp-cancelled-week-2" },
+  ]);
+  assert.deepEqual(twoIds.map((row) => row.id), ["comp-cancelled-week", "comp-cancelled-week-2"]);
 });
 
 test("empty list viewerRole is owner when the API says so, not inferred as member", () => {

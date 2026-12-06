@@ -6,6 +6,8 @@ import { test } from "node:test";
 
 import { COMPETITION_OPEN_CAP, COMPETITION_TITLE_MAX } from "@repin/validation";
 
+import { readdirSync } from "node:fs";
+
 import { communityContextRoute, isCommunityContextPane } from "../lib/community-revamp-layout";
 import {
   competitionsCommunityParams,
@@ -37,9 +39,8 @@ test("Community competitions row sits 8 pt under entry row D and 12 pt above the
   assert.match(revamp, /export const communityCompetitionsRowGap = spacing\.sm/);
   assert.match(revamp, /export function CommunityCompetitionsRow/);
   assert.match(revamp, /communityCompetitionsRowHeight/);
-  assert.match(revamp, /competitionsRow: \{[\s\S]*borderRadius: radii\.lg/);
-  assert.match(revamp, /competitionsPressed: \{[\s\S]*borderRadius: radii\.lg/);
-  assert.match(revamp, /competitionsRow: \{[\s\S]*overflow: "hidden"/);
+  assert.match(revamp, /groupedRowClipStyle\("only"\)/);
+  assert.match(revamp, /selectedRowHighlightStyle\(\)/);
   const homeUi = source("./home.tsx");
   assert.equal(homeUi.includes("comingUpCard") && homeUi.includes("selectedCardInsetWidth"), false);
   assert.match(revamp, /ownPostYouTagTextStyle/);
@@ -165,8 +166,35 @@ test("competitions routes, pane model, and modal stay on the approved names", ()
   const layout = source("../app/_layout.tsx");
   assert.match(layout, /name="competitions\/new"/);
   const stack = source("./tab-root-stack.tsx");
-  assert.match(stack, /name="competitions\/index"/);
-  assert.match(stack, /name="competitions\/\[competitionId\]"/);
+  assert.match(stack, /includeCommunityPushedScreens/);
+  assert.match(stack, /name="competitions"/);
+  assert.equal(stack.includes('name="competitions/index"'), false);
+  assert.equal(stack.includes('name="competitions/[competitionId]"'), false);
+  const communityLayout = source("../app/(tabs)/community/_layout.tsx");
+  assert.match(communityLayout, /includeCommunityPushedScreens/);
+  const homeLayout = source("../app/(tabs)/(home)/_layout.tsx");
+  const profileLayout = source("../app/(tabs)/profile/_layout.tsx");
+  assert.equal(homeLayout.includes("includeCommunityPushedScreens"), false);
+  assert.equal(profileLayout.includes("includeCommunityPushedScreens"), false);
+  const competitionsLayout = source("../app/(tabs)/community/competitions/_layout.tsx");
+  assert.match(competitionsLayout, /name="index"/);
+  assert.match(competitionsLayout, /name="\[competitionId\]"/);
+  const communityDir = new URL("../app/(tabs)/community/", import.meta.url);
+  const communityFiles = readdirSync(communityDir);
+  assert.equal(communityFiles.includes("highlights.tsx"), true);
+  assert.equal(communityFiles.includes("activity.tsx"), true);
+  assert.equal(communityFiles.includes("competitions"), true);
+  const competitionFiles = readdirSync(new URL("competitions/", communityDir));
+  assert.equal(competitionFiles.includes("index.tsx"), true);
+  assert.equal(competitionFiles.includes("[competitionId].tsx"), true);
+  assert.equal(competitionFiles.includes("_layout.tsx"), true);
+  const homeDir = readdirSync(new URL("../app/(tabs)/(home)/", import.meta.url));
+  const profileDir = readdirSync(new URL("../app/(tabs)/profile/", import.meta.url));
+  assert.equal(homeDir.includes("highlights.tsx"), false);
+  assert.equal(profileDir.includes("highlights.tsx"), false);
+  const standings = source("./competitions/standings.tsx");
+  assert.equal(standings.includes("selectedCardInsetWidth"), false);
+  assert.equal(standings.includes("selectedRowHighlightStyle"), false);
   const form = source("./competitions/form.tsx");
   assert.match(form, /kind="close"/);
   assert.equal(form.includes("getVerticalBarEdge"), false);

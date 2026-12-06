@@ -15,6 +15,7 @@ import {
   competitionTitlePattern,
   competitionWindowInclusiveDays,
   createCompetitionSchema,
+  formatCompetitionDateRange,
   editCompetitionSchema,
   isKindEnabledInP1,
   listCompetitionsQuerySchema,
@@ -341,6 +342,20 @@ test("inclusive window days count 1–31 calendar days, including a DST change",
       chicago,
     ),
     31,
+  );
+});
+
+test("date labels at evening CT stay on that calendar day, not the next UTC day", () => {
+  const evening = chicagoLocal(2026, 12, 6, 18, 18, 0);
+  assert.equal(evening.toISOString(), "2026-12-07T00:18:00.000Z");
+  assert.equal(formatCompetitionDateRange(evening, evening, chicago), "Dec 6");
+  assert.equal(
+    formatCompetitionDateRange(
+      chicagoLocal(2026, 12, 1, 0, 0, 0),
+      chicagoLocal(2026, 12, 6, 23, 59, 59),
+      chicago,
+    ),
+    "Dec 1–6",
   );
 });
 
