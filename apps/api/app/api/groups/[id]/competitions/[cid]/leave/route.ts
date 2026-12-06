@@ -27,6 +27,6 @@ export async function POST(request: Request, context: RouteContext) {
     if (!left) return competitionNotFound();
     return Response.json(left, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    return handleCompetitionRouteError(error, "Could not leave this competition");
+    return handleCompetitionRouteError(error, "Could not leave this challenge");
   }
 }

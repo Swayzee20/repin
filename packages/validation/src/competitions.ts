@@ -87,18 +87,18 @@ export type CompetitionErrorCode = (typeof competitionErrorCodes)[number];
 
 export const competitionErrorMessages: Record<CompetitionErrorCode, string> = {
   competition_cap_reached:
-    "Your crew has 3 competitions open. You can start another once one ends or is cancelled.",
+    "Your crew has 3 challenges open. You can start another once one ends or is cancelled.",
   request_pending_exists:
     "You already have a request waiting. You can send another once it's decided or withdrawn.",
   request_limit_week:
     "You've sent 3 requests in the last 7 days. You can send another on {day}.",
   start_in_past: "Pick a start that's today or later.",
   join_closed: "Joining closed 24 hours after it started.",
-  already_removed: "Your entry was removed. You can't rejoin this competition.",
+  already_removed: "Your entry was removed. You can't rejoin this challenge.",
   not_pending: "This request is no longer waiting for approval.",
   already_settled: "Results are frozen, so this can't be changed.",
   kind_not_enabled: "Races and tests aren't available yet.",
-  distance_sport_required: "Distance competitions need a sport.",
+  distance_sport_required: "Distance challenges need a sport.",
 };
 
 export const createCompetitionSchema = z
@@ -123,7 +123,7 @@ export const createCompetitionSchema = z
     if (!allowed.includes(value.metric)) {
       context.addIssue({
         code: "custom",
-        message: "That metric doesn't match this competition type",
+        message: "That metric doesn't match this challenge type",
         path: ["metric"],
       });
     }
@@ -149,7 +149,7 @@ export const createCompetitionSchema = z
     if (value.minMinutesPerDay != null && value.metric !== "active_days") {
       context.addIssue({
         code: "custom",
-        message: "A daily minimum is only for active-day competitions",
+        message: "A daily minimum is only for active-day challenges",
         path: ["minMinutesPerDay"],
       });
     }

@@ -315,8 +315,8 @@ test("cancelled rows move into Cancelled immediately and flash survives navigati
   assert.equal(peekCancelledCompetition("g1")?.id, live.id);
   assert.equal(peekCancelledCompetition("g2"), null);
   assert.equal(getWorkoutDataRevision(), revisionBefore + 1);
-  setCompetitionsFlash("Competition cancelled");
-  assert.equal(consumeCompetitionsFlash(), "Competition cancelled");
+  setCompetitionsFlash("Challenge cancelled");
+  assert.equal(consumeCompetitionsFlash(), "Challenge cancelled");
   assert.equal(consumeCompetitionsFlash(), null);
   clearCancelledCompetition("g1");
   assert.equal(peekCancelledCompetition("g1"), null);

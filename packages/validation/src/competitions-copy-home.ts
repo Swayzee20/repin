@@ -21,10 +21,10 @@ export const competitionsHomeCopy = {
     oneDayTied: "Ends in 1 day · you’re tied {rank}",
     todayTied: "Ends today · you’re tied {rank}",
   },
-  "HOM-04": "Competition requests",
+  "HOM-04": "Challenge requests",
   "HOM-05": "{N}",
   "HOM-06": "Starts {date} · you’re in",
-  "VO-03": "Competition requests, {N}",
+  "VO-03": "Challenge requests, {N}",
   "VO-N11": {
     days: "{title}, ends in {N} days, you’re {rank}",
     oneDay: "{title}, ends in 1 day, you’re {rank}",

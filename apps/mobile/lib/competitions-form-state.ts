@@ -249,7 +249,7 @@ export function competitionFormPayload(
 export function validateCompetitionForm(draft: CompetitionFormDraft, timeZone: string, now: Date) {
   const payload = competitionFormPayload(draft, timeZone);
   const parsed = createCompetitionSchema.safeParse(payload);
-  if (!parsed.success) return parsed.error.issues[0]?.message ?? "Check this competition.";
+  if (!parsed.success) return parsed.error.issues[0]?.message ?? "Check this challenge.";
   if (!competitionStartDayAllowed(new Date(payload.startsAt), now, timeZone)) {
     return competitionErrorMessages.start_in_past;
   }

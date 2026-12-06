@@ -31,7 +31,7 @@ export async function POST(request: Request, context: RouteContext) {
         );
       }
       return NextResponse.json(
-        { error: "invalid_request", message: parsed.error.issues[0]?.message ?? "Check the competition details" },
+        { error: "invalid_request", message: parsed.error.issues[0]?.message ?? "Check the challenge details" },
         { status: 400, headers: { "Cache-Control": "no-store" } },
       );
     }

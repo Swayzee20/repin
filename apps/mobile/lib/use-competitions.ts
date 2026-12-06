@@ -139,7 +139,7 @@ export function useCompetitionDetail(groupId: string | null, competitionId: stri
         setError(null);
         return;
       }
-      setError(loadError instanceof Error ? loadError.message : "Couldn’t load competitions");
+      setError(loadError instanceof Error ? loadError.message : "Couldn’t load challenges");
     }
   }, [competitionId, groupId, preview]);
 
