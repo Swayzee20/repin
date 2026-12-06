@@ -47,7 +47,7 @@ export async function GET(request: Request, context: RouteContext) {
     if (!list) return competitionNotFound();
     return NextResponse.json(list, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    return handleCompetitionRouteError(error, "Competitions could not be loaded");
+    return handleCompetitionRouteError(error, "Challenges could not be loaded");
   }
 }
 
@@ -68,7 +68,7 @@ export async function POST(request: Request, context: RouteContext) {
           { status: 400, headers: { "Cache-Control": "no-store" } },
         );
       }
-      const invalid = parsed.error.issues[0]?.message ?? "Check the competition details";
+      const invalid = parsed.error.issues[0]?.message ?? "Check the challenge details";
       return NextResponse.json(
         { error: invalid, code: "invalid_request", message: invalid },
         { status: 400, headers: { "Cache-Control": "no-store" } },
@@ -86,6 +86,6 @@ export async function POST(request: Request, context: RouteContext) {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
-    return handleCompetitionRouteError(error, "Competition could not be created");
+    return handleCompetitionRouteError(error, "Challenge could not be created");
   }
 }

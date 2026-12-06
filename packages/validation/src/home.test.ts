@@ -386,7 +386,7 @@ test("live countdown variants and scheduled copy follow HOM-03 and HOM-06", () =
   ], now, chicago);
   assert.equal(grace[0]?.subtitle, "Ends today · you’re 4th");
   assert.equal(competitionsHomeCopy["HOM-06"], "Starts {date} · you’re in");
-  assert.equal(competitionsHomeCopy["HOM-04"], "Competition requests");
+  assert.equal(competitionsHomeCopy["HOM-04"], "Challenge requests");
 });
 
 test("Coming up visibility matrix: competition × deadline × week-end × layout", () => {
@@ -461,7 +461,7 @@ test("owner request count is hidden when the field is omitted or 0", () => {
   assert.equal(homeShowsCompetitionRequests(0), false);
   assert.equal(homeShowsCompetitionRequests(1), true);
   assert.equal(homeShowsCompetitionRequests(2), true);
-  assert.equal(homeCompetitionRequestsAccessibility(2), "Competition requests, 2");
+  assert.equal(homeCompetitionRequestsAccessibility(2), "Challenge requests, 2");
   assert.equal(homeCopy.yourCrew.toLowerCase().includes("group"), false);
   assert.equal(competitionsHomeCopy["HOM-04"].toLowerCase().includes("group"), false);
   assert.equal(competitionsHomeCopy["HOM-06"].toLowerCase().includes("group"), false);

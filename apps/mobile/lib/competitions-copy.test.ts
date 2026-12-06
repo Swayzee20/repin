@@ -43,11 +43,11 @@ test("COM/LST/FRM/ST copy ids are present and never say group", () => {
     assert.equal(id in competitionsCopy, true, id);
   }
   assertNoGroup("competitionsCopy", competitionsCopy);
-  assert.equal(competitionsRowTitle(2), "Competitions · 2");
+  assert.equal(competitionsRowTitle(2), "Challenges · 2");
   assert.equal(competitionsRequestChipLabel(1), "1 request");
   assert.equal(competitionsRequestChipLabel(3), "3 requests");
   assert.match(competitionsRowAccessibility(2, 1), /1 request/);
-  assert.equal(competitionsCopy["TST-06"], "Competition created");
+  assert.equal(competitionsCopy["TST-06"], "Challenge created");
   assert.equal(competitionsCopy["TST-07"], "Request sent to {owner}");
   assert.equal(competitionsCopy["FRM-13"], "Tomorrow, 12:00 AM {zone}");
   assert.equal(competitionsCopy["FRM-13-today"], "Today, 12:00 AM {zone}");
@@ -60,9 +60,9 @@ test("HOM copy ids are present and never say group", () => {
   }
   assertNoGroup("competitionsHomeCopy", competitionsHomeCopy);
   assert.equal(competitionsHomeCopy["HOM-01"], "Coming up");
-  assert.equal(competitionsHomeCopy["HOM-04"], "Competition requests");
+  assert.equal(competitionsHomeCopy["HOM-04"], "Challenge requests");
   assert.equal(competitionsHomeCopy["HOM-06"], "Starts {date} · you’re in");
-  assert.equal(competitionsHomeCopy["VO-03"], "Competition requests, {N}");
+  assert.equal(competitionsHomeCopy["VO-03"], "Challenge requests, {N}");
 });
 
 test("owner copy uses the payload first name or a generic fallback", () => {

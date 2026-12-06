@@ -23,9 +23,9 @@ test("a server-provided JSON error message is preserved without the status fallb
   assert.equal(
     apiErrorMessage(409, {
       error: "competition_cap_reached",
-      message: "Your crew has 3 competitions open. You can start another once one ends or is cancelled.",
+      message: "Your crew has 3 challenges open. You can start another once one ends or is cancelled.",
     }),
-    "Your crew has 3 competitions open. You can start another once one ends or is cancelled.",
+    "Your crew has 3 challenges open. You can start another once one ends or is cancelled.",
   );
 });
 

@@ -204,7 +204,7 @@ test("Competition requests row sits under the crew eyebrow, above Highlights, an
   assert.equal(homeShowsCompetitionRequests(undefined), false);
   assert.equal(homeShowsCompetitionRequests(0), false);
   assert.equal(homeShowsCompetitionRequests(2), true);
-  assert.equal(competitionsHomeCopy["HOM-04"], "Competition requests");
+  assert.equal(competitionsHomeCopy["HOM-04"], "Challenge requests");
   assert.equal(competitionsHomeCopy["HOM-04"].toLowerCase().includes("group"), false);
   assert.equal(competitionsHomeCopy["HOM-06"].toLowerCase().includes("group"), false);
   assert.match(homeUi, /export function HomeCompetitionRequestsRow/);
