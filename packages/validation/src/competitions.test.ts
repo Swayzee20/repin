@@ -14,6 +14,7 @@ import {
   competitionStartIsFuture,
   competitionTitlePattern,
   competitionWindowInclusiveDays,
+  checkInRequestSchema,
   createCompetitionSchema,
   formatCompetitionDateRange,
   editCompetitionSchema,
@@ -76,10 +77,11 @@ test("create schema accepts timed P1 payloads and rejects distance without a spo
   assert.equal(runWalk.success, true);
 });
 
-test("create schema parses races and tests so P2 can reuse it, but P1 only enables timed", () => {
+test("create schema parses races, tests, and check-in so later PRs can reuse it, but P1 only enables timed", () => {
   assert.equal(isKindEnabledInP1("timed"), true);
   assert.equal(isKindEnabledInP1("race"), false);
   assert.equal(isKindEnabledInP1("test"), false);
+  assert.equal(isKindEnabledInP1("checkin"), false);
 
   const race = createCompetitionSchema.safeParse({
     title: "First to 30 miles",
@@ -638,6 +640,113 @@ test("title and rule patterns follow Distance, with 30+ min only on the rule lin
     }).includes("30+"),
     false,
   );
+});
+
+test("create schema accepts check-in payloads with goalDays inside the window and rejects bad combos", () => {
+  const startsAt = chicagoLocal(2026, 12, 1, 0, 0, 0).toISOString();
+  const endsAt = chicagoLocal(2026, 12, 30, 23, 59, 59).toISOString();
+  const checkin = createCompetitionSchema.safeParse({
+    title: "30-day run",
+    kind: "checkin",
+    metric: "checkin_days",
+    sportFilter: "run",
+    goalDays: 20,
+    autoCredit: true,
+    allowManual: true,
+    startsAt,
+    endsAt,
+    timeZone: chicago,
+  });
+  assert.equal(checkin.success, true);
+
+  const anyWorkout = createCompetitionSchema.safeParse({
+    title: "30-day workout",
+    kind: "checkin",
+    metric: "checkin_days",
+    sportFilter: null,
+    goalDays: 20,
+    autoCredit: true,
+    allowManual: false,
+    startsAt,
+    endsAt,
+    timeZone: chicago,
+  });
+  assert.equal(anyWorkout.success, true);
+
+  const everyDay = createCompetitionSchema.safeParse({
+    title: "30-day run",
+    kind: "checkin",
+    metric: "checkin_days",
+    goalDays: 30,
+    startsAt,
+    endsAt,
+    timeZone: chicago,
+  });
+  assert.equal(everyDay.success, true);
+
+  const missingGoal = createCompetitionSchema.safeParse({
+    title: "30-day run",
+    kind: "checkin",
+    metric: "checkin_days",
+    startsAt,
+    endsAt,
+    timeZone: chicago,
+  });
+  assert.equal(missingGoal.success, false);
+
+  const goalPastWindow = createCompetitionSchema.safeParse({
+    title: "30-day run",
+    kind: "checkin",
+    metric: "checkin_days",
+    goalDays: 31,
+    startsAt,
+    endsAt,
+    timeZone: chicago,
+  });
+  assert.equal(goalPastWindow.success, false);
+
+  const wrongMetric = createCompetitionSchema.safeParse({
+    title: "30-day run",
+    kind: "checkin",
+    metric: "active_days",
+    goalDays: 20,
+    startsAt,
+    endsAt,
+    timeZone: chicago,
+  });
+  assert.equal(wrongMetric.success, false);
+
+  const timedWithGoal = createCompetitionSchema.safeParse({
+    title: "Most miles · Dec",
+    kind: "timed",
+    metric: "distance",
+    sportFilter: "run",
+    displayUnit: "mi",
+    goalDays: 20,
+    startsAt,
+    endsAt,
+    timeZone: chicago,
+  });
+  assert.equal(timedWithGoal.success, false);
+
+  const timedWithCheckinMetric = createCompetitionSchema.safeParse({
+    title: "Most miles · Dec",
+    kind: "timed",
+    metric: "checkin_days",
+    goalDays: 20,
+    startsAt,
+    endsAt,
+    timeZone: chicago,
+  });
+  assert.equal(timedWithCheckinMetric.success, false);
+});
+
+test("check-in request body is today or yesterday and never a date", () => {
+  assert.equal(checkInRequestSchema.safeParse({ which: "today" }).success, true);
+  assert.equal(checkInRequestSchema.safeParse({ which: "yesterday" }).success, true);
+  assert.equal(checkInRequestSchema.safeParse({ which: "today", date: "2026-12-06" }).success, false);
+  assert.equal(checkInRequestSchema.safeParse({ which: "2026-12-06" }).success, false);
+  assert.equal(checkInRequestSchema.safeParse({}).success, false);
 });
 
 test("error messages say crew, never group", () => {

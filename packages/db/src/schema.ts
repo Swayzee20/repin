@@ -1,6 +1,7 @@
 import {
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -1714,7 +1715,7 @@ export const devicePushTokens = pgTable(
 export type DevicePushToken = typeof devicePushTokens.$inferSelect;
 export type NewDevicePushToken = typeof devicePushTokens.$inferInsert;
 
-export const competitionKinds = ["timed", "race", "test"] as const;
+export const competitionKinds = ["timed", "race", "test", "checkin"] as const;
 export const competitionMetrics = [
   "workout_count",
   "distance",
@@ -1723,6 +1724,7 @@ export const competitionMetrics = [
   "max_reps",
   "heaviest_single",
   "fastest_time",
+  "checkin_days",
 ] as const;
 export const competitionStates = [
   "scheduled",
@@ -1772,6 +1774,9 @@ export const competitions = pgTable(
     metric: text().notNull(),
     sportFilter: text("sport_filter"),
     minMinutesPerDay: integer("min_minutes_per_day"),
+    goalDays: integer("goal_days"),
+    autoCredit: boolean("auto_credit").notNull().default(false),
+    allowManual: boolean("allow_manual").notNull().default(true),
     targetValue: numeric("target_value", {
       precision: 14,
       scale: 3,
@@ -1830,13 +1835,13 @@ export const competitions = pgTable(
     }).onDelete("set null"),
     check(
       "competitions_kind_check",
-      sql`${table.kind} in ('timed', 'race', 'test')`,
+      sql`${table.kind} in ('timed', 'race', 'test', 'checkin')`,
     ),
     check(
       "competitions_metric_check",
       sql`${table.metric} in (
         'workout_count', 'distance', 'minutes', 'active_days',
-        'max_reps', 'heaviest_single', 'fastest_time'
+        'max_reps', 'heaviest_single', 'fastest_time', 'checkin_days'
       )`,
     ),
     check(
@@ -1876,6 +1881,10 @@ export const competitions = pgTable(
         ${table.kind} = 'test'
         and ${table.metric} in ('max_reps', 'heaviest_single', 'fastest_time')
         and ${table.targetValue} is null
+      ) or (
+        ${table.kind} = 'checkin'
+        and ${table.metric} = 'checkin_days'
+        and ${table.targetValue} is null
       )`,
     ),
     check(
@@ -1902,7 +1911,7 @@ export const competitions = pgTable(
         ${table.kind} = 'race'
         and ${table.endsAt} is null
       ) or (
-        ${table.kind} in ('timed', 'test')
+        ${table.kind} in ('timed', 'test', 'checkin')
         and ${table.endsAt} is not null
         and ${table.endsAt} > ${table.startsAt}
         and ${table.endsAt} <= ${table.startsAt} + interval '31 days 1 hour'
@@ -1929,6 +1938,24 @@ export const competitions = pgTable(
       ) or (
         ${table.metric} = 'active_days'
         and ${table.minMinutesPerDay} > 0
+      )`,
+    ),
+    check(
+      "competitions_goal_days_check",
+      sql`(
+        case
+          when ${table.kind} <> 'checkin' then ${table.goalDays} is null
+          else
+            ${table.goalDays} is not null
+            and ${table.goalDays} between 1 and 31
+            and ${table.endsAt} is not null
+            and ${table.goalDays} <= (
+              (
+                (timezone(${table.timeZone}, ${table.endsAt}))::date
+                - (timezone(${table.timeZone}, ${table.startsAt}))::date
+              ) + 1
+            )
+        end
       )`,
     ),
   ],
@@ -1976,7 +2003,59 @@ export const competitionEntries = pgTable(
   ],
 ).enableRLS();
 
+export const competitionCheckinSources = ["manual", "workout"] as const;
+
+export const competitionCheckins = pgTable(
+  "competition_checkins",
+  {
+    competitionId: uuid("competition_id")
+      .notNull()
+      .references(() => competitions.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    groupId: uuid("group_id").notNull(),
+    localDate: date("local_date").notNull(),
+    source: text().notNull(),
+    workoutId: uuid("workout_id").references(() => workoutSessions.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.competitionId, table.userId, table.localDate] }),
+    index("competition_checkins_user_id_idx").on(table.userId),
+    index("competition_checkins_competition_date_idx").on(
+      table.competitionId,
+      table.localDate,
+    ),
+    index("competition_checkins_workout_id_idx").on(table.workoutId),
+    foreignKey({
+      columns: [table.competitionId, table.userId],
+      foreignColumns: [competitionEntries.competitionId, competitionEntries.userId],
+      name: "competition_checkins_entry_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.competitionId, table.groupId],
+      foreignColumns: [competitions.id, competitions.groupId],
+      name: "competition_checkins_competition_group_fk",
+    }).onDelete("cascade"),
+    check(
+      "competition_checkins_source_check",
+      sql`${table.source} in ('manual', 'workout')`,
+    ),
+    check(
+      "competition_checkins_workout_id_check",
+      sql`${table.source} = 'workout' or ${table.workoutId} is null`,
+    ),
+  ],
+).enableRLS();
+
 export type Competition = typeof competitions.$inferSelect;
 export type NewCompetition = typeof competitions.$inferInsert;
 export type CompetitionEntry = typeof competitionEntries.$inferSelect;
 export type NewCompetitionEntry = typeof competitionEntries.$inferInsert;
+export type CompetitionCheckin = typeof competitionCheckins.$inferSelect;
+export type NewCompetitionCheckin = typeof competitionCheckins.$inferInsert;

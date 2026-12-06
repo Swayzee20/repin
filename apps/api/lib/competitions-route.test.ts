@@ -33,6 +33,7 @@ test("competition route contract is exported for PR2", () => {
   assert.equal(typeof listCompetitionsQuerySchema.parse, "function");
   assert.equal(isKindEnabledInP1("timed"), true);
   assert.equal(isKindEnabledInP1("race"), false);
+  assert.equal(isKindEnabledInP1("checkin"), false);
 });
 
 test("every competitions route 404s when the flag is off and never uses 403", () => {
