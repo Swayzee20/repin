@@ -149,6 +149,7 @@ export function SegmentedControl<T extends string>({
 export function ListRow({
   accessibilityLabel: accessibilityLabelOverride,
   detail,
+  detailColor,
   groupedClip,
   label,
   leading,
@@ -157,6 +158,7 @@ export function ListRow({
 }: {
   accessibilityLabel?: string;
   detail?: string;
+  detailColor?: string;
   groupedClip?: GroupedRowClip;
   label: string;
   leading?: ReactNode;
@@ -180,7 +182,11 @@ export function ListRow({
       {leading ? <View style={styles.listLeading}>{leading}</View> : null}
       <View style={styles.listCopy}>
         <Text numberOfLines={1} style={detail ? styles.listLabelStacked : styles.listLabel}>{label}</Text>
-        {detail ? <Text numberOfLines={1} style={styles.listDetail}>{detail}</Text> : null}
+        {detail ? (
+          <Text numberOfLines={1} style={[styles.listDetail, detailColor ? { color: detailColor } : null]}>
+            {detail}
+          </Text>
+        ) : null}
       </View>
       <View style={styles.listTrailing}>
         {value ? <Text style={styles.listValue}>{value}</Text> : null}

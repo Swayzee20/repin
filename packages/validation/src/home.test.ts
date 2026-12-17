@@ -335,6 +335,34 @@ test("Coming up competition rows are a pure function of the server field and now
   assert.equal(formatHomeCompetitionDate(new Date("2026-12-07T00:18:00.000Z"), chicago), "Dec 6");
 });
 
+test("Coming up check-in rows use CI-78 and emphasize an open today", () => {
+  const now = wednesday();
+  const open = homeComingUpCompetitionRows([
+    competitionRow({
+      id: "checkin-open",
+      kind: "checkin",
+      progress: { done: 6, goal: 20, dayNumber: 21, length: 30, checkedInToday: false },
+      rank: null,
+      state: "active",
+      title: "30-day run",
+    }),
+  ], now, chicago);
+  assert.equal(open[0]?.subtitle, "Day 21 of 30 · check in today");
+  assert.equal(open[0]?.emphasis, true);
+  const done = homeComingUpCompetitionRows([
+    competitionRow({
+      id: "checkin-done",
+      kind: "checkin",
+      progress: { done: 7, goal: 20, dayNumber: 21, length: 30, checkedInToday: true },
+      rank: null,
+      state: "active",
+      title: "30-day run",
+    }),
+  ], now, chicago);
+  assert.equal(done[0]?.subtitle, "Day 21 of 30 · checked in");
+  assert.equal(done[0]?.emphasis, false);
+});
+
 test("Coming up omits pending, cancelled, ended, and removed-from rows", () => {
   const now = wednesday();
   const rows = homeComingUpCompetitionRows([

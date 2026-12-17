@@ -8,6 +8,7 @@ import type {
 } from "@repin/types";
 import type { CompetitionCountdown } from "@repin/validation";
 import {
+  challengesCopy,
   competitionCountdown,
   competitionCreatorFirstName,
   competitionOwnerFirstName,
@@ -15,12 +16,15 @@ import {
   competitionsCopy,
   competitionsDetailCopy,
   firstNameForToast,
+  formatCompetitionDateRange,
   formatWinnerNames,
   interpolateCompetitionCopy,
+  kindPhrase,
   membersInCopy,
   zonedParts,
 } from "@repin/validation";
 
+import { checkInHeaderStatus, checkInListSubtitle, checkInRuleLine, isCheckInChallenge } from "./checkin-state";
 import { formatCompetitionDay } from "./competitions-form-state";
 
 export type CompetitionListSectionKey =
@@ -98,70 +102,72 @@ export function listRowSubtitle(
       date: formatCompetitionDay(cancelledAt, row.timeZone),
     });
   }
-  if (row.viewer.removed) return competitionsDetailCopy["ADD-20"];
+  if (isCheckInChallenge(row)) return checkInListSubtitle(row, now, section);
+  const kind = kindPhrase("timed");
+  if (row.viewer.removed) {
+    return interpolateCompetitionCopy(challengesCopy["LST-CH-20"], { kind });
+  }
   if (section === "requests") {
     const name = competitionCreatorFirstName(row.createdByDisplayName);
-    return interpolateCompetitionCopy(competitionsCopy["LST-08"], {
-      name,
-      date: formatCompetitionDay(new Date(row.startsAt), row.timeZone),
-    });
+    return requestKindSubtitle(kind, name, formatCompetitionDay(new Date(row.startsAt), row.timeZone));
   }
   if (section === "myRequests") {
-    if (row.approvalStatus === "declined") return competitionsCopy["LST-10"];
-    if (row.approvalStatus === "expired") return competitionsCopy["LST-11"];
-    return interpolateCompetitionCopy(competitionsCopy["LST-09"], {
+    if (row.approvalStatus === "declined") {
+      return interpolateCompetitionCopy(challengesCopy["LST-CH-10"], { kind });
+    }
+    if (row.approvalStatus === "expired") {
+      return interpolateCompetitionCopy(challengesCopy["LST-CH-11"], { kind });
+    }
+    return interpolateCompetitionCopy(challengesCopy["LST-CH-09"], {
+      kind,
       date: formatCompetitionDay(new Date(row.startsAt), row.timeZone),
     });
   }
   if (section === "starting" || row.state === "scheduled") {
-    return interpolateCompetitionCopy(competitionsCopy["LST-13"], {
+    return interpolateCompetitionCopy(challengesCopy["CI-62"].starting, {
       date: formatCompetitionDay(new Date(row.startsAt), row.timeZone),
       n: row.membersIn,
       m: row.membersTotal,
     });
   }
   if (section === "ended" || row.state === "ended") {
-    return competitionsCopy["LST-N02"].zero;
+    return challengesCopy["CI-62"].endedZero;
   }
   const countdown = liveCountdown(row, now);
   const joined = row.viewer.joined && !row.viewer.removed;
+  const n = countdown.kind === "days" ? countdown.n : 2;
   if (joined && row.viewer.rank != null) {
     const rank = formatOrdinal(row.viewer.rank);
-    const tied = false;
-    if (countdown.kind === "one_day") {
-      return interpolateCompetitionCopy(
-        tied ? competitionsCopy["LST-N01"].oneDayTied : competitionsCopy["LST-N01"].oneDay,
-        { rank },
-      );
-    }
+    if (countdown.kind === "one_day") return interpolateCompetitionCopy(challengesCopy["CI-62"].liveOne, { rank });
     if (countdown.kind === "today" || countdown.kind === "grace") {
-      return interpolateCompetitionCopy(
-        tied ? competitionsCopy["LST-N01"].todayTied : competitionsCopy["LST-N01"].today,
-        { rank },
-      );
+      return interpolateCompetitionCopy(challengesCopy["CI-62"].liveToday, { rank });
     }
-    return interpolateCompetitionCopy(
-      tied ? competitionsCopy["LST-N01"].daysTied : competitionsCopy["LST-N01"].days,
-      { N: countdown.kind === "days" ? countdown.n : 2, rank },
-    );
+    return interpolateCompetitionCopy(challengesCopy["CI-62"].live, { N: n, rank });
   }
   if (countdown.kind === "one_day") {
-    return interpolateCompetitionCopy(competitionsCopy["LST-14"].oneDay, {
+    return interpolateCompetitionCopy(challengesCopy["CI-62"].liveNotJoinedOne, {
       n: row.membersIn,
       m: row.membersTotal,
     });
   }
   if (countdown.kind === "today" || countdown.kind === "grace") {
-    return interpolateCompetitionCopy(competitionsCopy["LST-14"].today, {
+    return interpolateCompetitionCopy(challengesCopy["CI-62"].liveNotJoinedToday, {
       n: row.membersIn,
       m: row.membersTotal,
     });
   }
-  return interpolateCompetitionCopy(competitionsCopy["LST-14"].days, {
-    N: countdown.kind === "days" ? countdown.n : 2,
+  return interpolateCompetitionCopy(challengesCopy["CI-62"].liveNotJoined, {
+    N: n,
     n: row.membersIn,
     m: row.membersTotal,
   });
+}
+
+function requestKindSubtitle(kind: string, name: string, date: string) {
+  if (name.length > 16) {
+    return interpolateCompetitionCopy(challengesCopy["CI-63"].short, { kind, name, date });
+  }
+  return interpolateCompetitionCopy(challengesCopy["CI-63"].full, { kind, name, date });
 }
 
 export function listSectionEyebrow(key: CompetitionListSectionKey, role: CompetitionViewerStatus["role"]) {
@@ -307,6 +313,7 @@ export function showAllZeroNotice(
 }
 
 export function headerStatusLine(detail: CompetitionDetail, now: Date) {
+  if (isCheckInChallenge(detail)) return checkInHeaderStatus(detail, now);
   const kind = competitionDetailKind(detail, now);
   if (kind === "cancelled") return competitionsDetailCopy["ADD-14"];
   if (kind === "frozen") return competitionsDetailCopy["DET-08"];
@@ -346,16 +353,21 @@ export function headerStatusLine(detail: CompetitionDetail, now: Date) {
 }
 
 export function competitionRuleText(detail: CompetitionSummary) {
+  if (isCheckInChallenge(detail)) return checkInRuleLine(detail);
   if (!detail.endsAt) return detail.title;
-  return competitionRuleLine({
+  const endsAt = new Date(detail.endsAt);
+  const dates = formatCompetitionDateRange(new Date(detail.startsAt), endsAt, detail.timeZone);
+  const full = competitionRuleLine({
     displayUnit: detail.displayUnit,
-    endsAt: new Date(detail.endsAt),
+    endsAt,
     metric: detail.metric,
     minMinutesPerDay: detail.minMinutesPerDay,
     sportFilter: detail.sportFilter,
     startsAt: new Date(detail.startsAt),
     timeZone: detail.timeZone,
   });
+  const core = full.endsWith(` · ${dates}`) ? full.slice(0, -(dates.length + 3)) : full;
+  return interpolateCompetitionCopy(challengesCopy["LB-20"], { rule: core, dates });
 }
 
 export function standingRankLabel(row: CompetitionStandingRow, showRanks: boolean) {

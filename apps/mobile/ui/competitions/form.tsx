@@ -1,7 +1,12 @@
 import {
+  challengesCopy,
+  checkInPreviewHelper,
+  checkInPreviewRule,
+  checkInWording,
   competitionsCopy,
   dailyMinimumLabel,
   interpolateCompetitionCopy,
+  leaderboardPreviewHelper,
   memberSubmitLabel,
   pendingLimitNotice,
   weekLimitNotice,
@@ -10,6 +15,7 @@ import { useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -21,9 +27,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   applyCompetitionFormChange,
   calendarDateForZonedDay,
+  checkInActivityTiles,
+  checkInLengthTiles,
   competitionDistanceSports,
+  competitionFormDates,
   competitionFormNotice,
-  competitionFormRuleLine,
+  competitionFormRuleCore,
   competitionFormSubmitDisabled,
   competitionTypeTiles,
   competitionUnitTiles,
@@ -47,12 +56,13 @@ import {
 } from "../../lib/competitions-form-state";
 import { BrandCalendar } from "../brand-calendar";
 import { Button, Card } from "../components";
+import { pressableFocused, webFocusRing } from "../focus-ring";
 import { ChoiceTile, DateRow, FieldLabel, NumberField, TextField } from "../form-fields";
 import { keyboardScrollProps } from "../keyboard";
 import { TwoPane, useLayoutMode } from "../layout";
 import { workoutFormTwoPane } from "../layout-math";
 import { RoundIconButton } from "../primitives";
-import { colors, fonts, size, spacing, type } from "../theme";
+import { checkInType, colors, fonts, radii, size, spacing, type } from "../theme";
 import { Dialog } from "../dialog";
 import { CompetitionsNotice } from "./notice";
 
@@ -93,22 +103,179 @@ export function CompetitionForm({
   });
   const [calendar, setCalendar] = useState<"starts" | "ends" | null>(null);
   const zone = zoneAbbreviation(timeZone, draft.startsAt);
-  const set = (patch: Partial<CompetitionFormDraft>) => onChange(applyCompetitionFormChange(draft, patch, timeZone));
+  const set = (patch: Partial<CompetitionFormDraft>) => onChange(applyCompetitionFormChange(draft, patch, timeZone, now));
   const noticeKind = competitionFormNotice({ limits, ownerFirstName, role });
   const submitDisabled = competitionFormSubmitDisabled({ limits, role }) || saving;
-  const compactCustom = !twoPane && draft.window === "custom";
-  const rule = competitionFormRuleLine(draft, timeZone);
-  const joinHelper = role === "owner"
-    ? (compactCustom ? competitionsCopy["FRM-22-short"] : competitionsCopy["FRM-22"])
-    : (compactCustom ? competitionsCopy["FRM-23-short"] : interpolateCompetitionCopy(competitionsCopy["FRM-23"], { owner: ownerFirstName }));
-  const noticeBody = noticeText(noticeKind, ownerFirstName);
+  const compactCustom = !twoPane && draft.window === "custom" && draft.kind === "timed";
+  const dates = competitionFormDates(draft, timeZone);
+  const rule = draft.kind === "checkin"
+    ? checkInPreviewRule({
+      activity: draft.checkInActivity,
+      dates,
+      everyDay: draft.checkInEveryDay,
+      goalDays: draft.checkInGoalDays,
+      length: draft.checkInLength,
+    })
+    : interpolateCompetitionCopy(challengesCopy["LB-10"], {
+      rule: competitionFormRuleCore(draft, timeZone),
+      dates,
+    });
+  const joinHelper = draft.kind === "checkin"
+    ? checkInPreviewHelper({
+      activity: draft.checkInActivity,
+      allowManual: draft.allowManual,
+      role,
+    })
+    : leaderboardPreviewHelper({
+      ownerFirstName,
+      role,
+      short: compactCustom,
+    });
+  const noticeBody = noticeText(noticeKind, ownerFirstName, draft);
   const submitLabel = role === "owner"
     ? competitionsCopy["FRM-28"]
     : memberSubmitLabel(ownerFirstName);
   const footerBottom = Math.max(insets.bottom, spacing.lg);
+  const kindHelper = draft.kind === "checkin" ? challengesCopy["KND-05"] : challengesCopy["KND-04"];
+  const wording = checkInWording(draft.checkInActivity);
 
   const fields = (
     <View style={styles.fields}>
+      <View style={styles.kindLabelRow}>
+        <FieldLabel label={challengesCopy["KND-01"]} />
+        <Text style={styles.kindHelper}>{kindHelper}</Text>
+      </View>
+      <View style={styles.kindStack}>
+        <ChoiceTile
+          accessibilityLabel={draft.kind === "timed" ? challengesCopy["VO-C11"].leaderboard : challengesCopy["KND-02"]}
+          label={challengesCopy["KND-02"]}
+          onPress={() => set({ kind: "timed" })}
+          selected={draft.kind === "timed"}
+          style={styles.kindTile}
+        />
+        <ChoiceTile
+          accessibilityLabel={draft.kind === "checkin" ? challengesCopy["VO-C11"].checkin : challengesCopy["KND-03"]}
+          label={challengesCopy["KND-03"]}
+          onPress={() => set({ kind: "checkin" })}
+          selected={draft.kind === "checkin"}
+          style={styles.kindTile}
+        />
+      </View>
+      {draft.kind === "checkin" ? (
+        <>
+          <FieldLabel label={challengesCopy["CI-01"]} />
+          <View style={styles.tiles}>
+            {checkInActivityTiles.map((tile) => (
+              <ChoiceTile
+                accessibilityLabel={tile.label}
+                align="center"
+                key={tile.value}
+                label={tile.label}
+                onPress={() => set({ checkInActivity: tile.value })}
+                selected={draft.checkInActivity === tile.value}
+                style={styles.tile}
+              />
+            ))}
+          </View>
+          <FieldLabel label={challengesCopy["CI-02"]} />
+          <View style={styles.tiles}>
+            {checkInLengthTiles.map((tile) => (
+              <ChoiceTile
+                accessibilityLabel={tile.label}
+                align="center"
+                key={tile.value}
+                label={tile.label}
+                onPress={() => set({ checkInLength: tile.value })}
+                selected={draft.checkInLength === tile.value}
+                style={styles.tile}
+              />
+            ))}
+          </View>
+          <FieldLabel label={challengesCopy["CI-03"]} />
+          <View style={styles.tiles}>
+            <ChoiceTile
+              accessibilityLabel={challengesCopy["CI-03a"]}
+              align="center"
+              label={challengesCopy["CI-03a"]}
+              onPress={() => set({ checkInEveryDay: true })}
+              selected={draft.checkInEveryDay}
+              style={styles.unitTile}
+            />
+            <ChoiceTile
+              accessibilityLabel={challengesCopy["CI-03b"]}
+              align="center"
+              label={challengesCopy["CI-03b"]}
+              onPress={() => set({ checkInEveryDay: false })}
+              selected={!draft.checkInEveryDay}
+              style={styles.unitTile}
+            />
+          </View>
+          {draft.checkInEveryDay ? null : (
+            <View
+              accessibilityLabel={interpolateCompetitionCopy(challengesCopy["VO-C10"], {
+                N: draft.checkInGoalDays,
+                L: draft.checkInLength,
+              })}
+              accessibilityRole="adjustable"
+              accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+              onAccessibilityAction={(event) => {
+                if (event.nativeEvent.actionName === "increment") {
+                  set({ checkInGoalDays: Math.min(draft.checkInLength - 1, draft.checkInGoalDays + 1) });
+                }
+                if (event.nativeEvent.actionName === "decrement") {
+                  set({ checkInGoalDays: Math.max(1, draft.checkInGoalDays - 1) });
+                }
+              }}
+              style={styles.stepper}
+            >
+              <Text style={styles.stepperLabel}>
+                {interpolateCompetitionCopy(challengesCopy["CI-04"], {
+                  N: draft.checkInGoalDays,
+                  L: draft.checkInLength,
+                })}
+              </Text>
+              <Pressable
+                accessibilityLabel="Decrease goal"
+                accessibilityRole="button"
+                disabled={draft.checkInGoalDays <= 1}
+                onPress={() => set({ checkInGoalDays: Math.max(1, draft.checkInGoalDays - 1) })}
+                style={(state) => [styles.stepperBtn, webFocusRing(pressableFocused(state))]}
+              >
+                <Text style={styles.stepperGlyph}>−</Text>
+              </Pressable>
+              <Pressable
+                accessibilityLabel="Increase goal"
+                accessibilityRole="button"
+                disabled={draft.checkInGoalDays >= draft.checkInLength - 1}
+                onPress={() => set({ checkInGoalDays: Math.min(draft.checkInLength - 1, draft.checkInGoalDays + 1) })}
+                style={(state) => [styles.stepperBtn, webFocusRing(pressableFocused(state))]}
+              >
+                <Text style={styles.stepperGlyph}>+</Text>
+              </Pressable>
+            </View>
+          )}
+          <FieldLabel label={challengesCopy["CI-05"]} />
+          <View style={styles.tiles}>
+            <ChoiceTile
+              accessibilityLabel={wording.loggedOrTap}
+              align="center"
+              label={wording.loggedOrTap}
+              onPress={() => set({ allowManual: true })}
+              selected={draft.allowManual}
+              style={styles.unitTile}
+            />
+            <ChoiceTile
+              accessibilityLabel={wording.loggedOnly}
+              align="center"
+              label={wording.loggedOnly}
+              onPress={() => set({ allowManual: false })}
+              selected={!draft.allowManual}
+              style={styles.unitTile}
+            />
+          </View>
+        </>
+      ) : (
+        <>
       <FieldLabel label={competitionsCopy["FRM-02"]} />
       <View style={styles.tiles}>
         {competitionTypeTiles.map((tile) => (
@@ -169,11 +336,6 @@ export function CompetitionForm({
           />
         ))}
       </View>
-      <DateRow
-        label={competitionsCopy["FRM-12"]}
-        onPress={() => setCalendar("starts")}
-        value={formatStartsValue(draft.startsAt, now, timeZone, zone)}
-      />
       {showsCustomEnds(draft.window) ? (
         <>
           <DateRow
@@ -184,12 +346,6 @@ export function CompetitionForm({
           <Text style={styles.hint}>{competitionsCopy["FRM-15"]}</Text>
         </>
       ) : null}
-      <TextField
-        label={competitionsCopy["FRM-16"]}
-        maxLength={60}
-        onChangeText={(value) => set({ title: value, titleDirty: true })}
-        value={draft.title}
-      />
       {showsDailyMinimum(draft.metric) ? (
         <NumberField
           hint={dailyMinimumLabel(draft.minMinutesPerDay)}
@@ -203,6 +359,19 @@ export function CompetitionForm({
           value={draft.minMinutesPerDay == null ? "" : String(draft.minMinutesPerDay)}
         />
       ) : null}
+        </>
+      )}
+      <DateRow
+        label={competitionsCopy["FRM-12"]}
+        onPress={() => setCalendar("starts")}
+        value={formatStartsValue(draft.startsAt, now, timeZone, zone)}
+      />
+      <TextField
+        label={competitionsCopy["FRM-16"]}
+        maxLength={60}
+        onChangeText={(value) => set({ title: value, titleDirty: true })}
+        value={draft.title}
+      />
       {compactCustom ? (
         <Text style={styles.oneLine}>{`${rule} · ${joinHelper}`}</Text>
       ) : null}
@@ -212,7 +381,8 @@ export function CompetitionForm({
   const preview = (
     <Card style={styles.previewCard}>
       <Text style={styles.previewTitle}>{draft.title}</Text>
-      <Text style={styles.previewRule}>{`${rule} · ${joinHelper}`}</Text>
+      <Text style={styles.previewRule}>{rule}</Text>
+      <Text style={styles.previewHelper}>{joinHelper}</Text>
     </Card>
   );
 
@@ -293,7 +463,7 @@ export function CompetitionForm({
             minimumDate={calendarMin}
             onChange={(value) => {
               if (calendar === "starts") {
-                set({ startsAt: startDateFromCalendarValue(value, timeZone) });
+                set({ startsAt: startDateFromCalendarValue(value, timeZone), startsDirty: true });
               } else {
                 const next = endDateFromCalendarValue(value, timeZone);
                 if (next.getTime() >= draft.startsAt.getTime()) set({ endsAt: next });
@@ -311,11 +481,19 @@ export function CompetitionForm({
 function noticeText(
   notice: ReturnType<typeof competitionFormNotice>,
   ownerFirstName: string,
+  draft: CompetitionFormDraft,
 ) {
   if (notice.kind === "pending") return pendingLimitNotice();
   if (notice.kind === "week") return weekLimitNotice(notice.day);
   if (notice.kind === "cap") return competitionsCopy["FRM-35"];
-  if (notice.kind === "owner") return competitionsCopy["FRM-24"];
+  if (notice.kind === "owner") {
+    if (draft.kind === "checkin") {
+      return interpolateCompetitionCopy(challengesCopy["CI-12"], {
+        nouns: checkInWording(draft.checkInActivity).nouns,
+      });
+    }
+    return competitionsCopy["FRM-24"];
+  }
   return interpolateCompetitionCopy(competitionsCopy["FRM-25"], { owner: ownerFirstName });
 }
 
@@ -333,8 +511,32 @@ const styles = StyleSheet.create({
   hint: { color: colors.muted, ...type.label },
   oneLine: { color: colors.muted, ...type.bodySmall },
   previewCard: { gap: spacing.xs },
-  previewTitle: { color: colors.ink, fontFamily: fonts.bold, fontSize: type.body.fontSize, lineHeight: type.body.lineHeight },
+  previewTitle: { color: colors.ink, ...checkInType.previewTitle },
   previewRule: { color: colors.muted, ...type.bodySmall },
+  previewHelper: { color: colors.muted, ...type.bodySmall },
+  kindLabelRow: { alignItems: "baseline", flexDirection: "row", justifyContent: "space-between" },
+  kindHelper: { color: colors.muted, flex: 1, marginLeft: spacing.sm, textAlign: "right", ...type.bodySmall },
+  kindStack: { gap: spacing.sm },
+  kindTile: { width: "100%" },
+  stepper: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    flexDirection: "row",
+    height: size.control,
+    paddingLeft: spacing.md,
+  },
+  stepperLabel: { color: colors.ink, flex: 1, ...type.bodySmall, fontFamily: fonts.bold },
+  stepperBtn: {
+    alignItems: "center",
+    backgroundColor: colors.brandTint,
+    height: size.hit,
+    justifyContent: "center",
+    width: size.hit,
+  },
+  stepperGlyph: { color: colors.brandPressed, ...type.title, fontFamily: fonts.bold },
   previewPane: { flex: 1, paddingHorizontal: spacing.xl },
   previewEyebrow: {
     color: colors.brandPressed,

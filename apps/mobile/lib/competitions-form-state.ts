@@ -1,6 +1,7 @@
 import type {
   CompetitionDetail,
   CompetitionDisplayUnit,
+  CompetitionKind,
   CompetitionMetric,
   CompetitionSportFilter,
   CompetitionWindow,
@@ -10,6 +11,8 @@ import {
   COMPETITION_TITLE_MAX,
   COMPETITION_WINDOW_MAX_DAYS,
   addZonedDays,
+  challengesCopy,
+  checkInActivityFromSport,
   competitionErrorMessages,
   competitionPeriodLabel,
   competitionPresetEndsAt,
@@ -19,11 +22,16 @@ import {
   competitionWindowInclusiveDays,
   competitionsCopy,
   createCompetitionSchema,
+  defaultCheckInGoalDays,
   endOfZonedDay,
+  formatCompetitionDateRange,
   interpolateCompetitionCopy,
   startOfZonedDay,
+  suggestedCheckInTitle,
   zonedLocalToUtc,
   zonedParts,
+  type CheckInActivity,
+  type CheckInLength,
   type CreateCompetitionInput,
 } from "@repin/validation";
 
@@ -32,15 +40,24 @@ export type CompetitionFormMetric = Extract<
   "workout_count" | "distance" | "minutes" | "active_days"
 >;
 
+export type CompetitionFormKind = Extract<CompetitionKind, "timed" | "checkin">;
+
 export type CompetitionFormRole = "owner" | "member";
 
 export type CompetitionFormDraft = {
+  allowManual: boolean;
+  checkInActivity: CheckInActivity;
+  checkInEveryDay: boolean;
+  checkInGoalDays: number;
+  checkInLength: CheckInLength;
   displayUnit: CompetitionDisplayUnit;
   endsAt: Date;
+  kind: CompetitionFormKind;
   metric: CompetitionFormMetric;
   minMinutesPerDay: number | null;
   sportFilter: CompetitionSportFilter | null;
   startsAt: Date;
+  startsDirty: boolean;
   title: string;
   titleDirty: boolean;
   window: CompetitionWindow;
@@ -138,7 +155,27 @@ export function maxCustomEndDate(startsAt: Date, timeZone: string) {
   );
 }
 
+export const checkInActivityTiles: { label: string; value: CheckInActivity }[] = [
+  { label: challengesCopy["CI-01a"], value: "run" },
+  { label: challengesCopy["CI-01b"], value: "walk" },
+  { label: challengesCopy["CI-01c"], value: "cycling" },
+  { label: challengesCopy["CI-01d"], value: "any" },
+];
+
+export const checkInLengthTiles: { label: string; value: CheckInLength }[] = [
+  { label: challengesCopy["CI-02a"], value: 7 },
+  { label: challengesCopy["CI-02b"], value: 14 },
+  { label: challengesCopy["CI-02c"], value: 30 },
+];
+
+export function checkInEndsAt(startsAt: Date, length: CheckInLength, timeZone: string) {
+  return endOfZonedDay(addZonedDays(startsAt, length - 1, timeZone), timeZone);
+}
+
 export function suggestedCompetitionTitle(draft: CompetitionFormDraft, timeZone: string) {
+  if (draft.kind === "checkin") {
+    return suggestedCheckInTitle(draft.checkInLength, draft.checkInActivity);
+  }
   const endsAt = resolvedCompetitionEndsAt(draft.window, draft.startsAt, draft.endsAt, timeZone);
   return competitionTitlePattern({
     displayUnit: draft.displayUnit,
@@ -152,7 +189,9 @@ export function suggestedCompetitionTitle(draft: CompetitionFormDraft, timeZone:
 }
 
 export function competitionFormRuleLine(draft: CompetitionFormDraft, timeZone: string) {
-  const endsAt = resolvedCompetitionEndsAt(draft.window, draft.startsAt, draft.endsAt, timeZone);
+  const endsAt = draft.kind === "checkin"
+    ? checkInEndsAt(draft.startsAt, draft.checkInLength, timeZone)
+    : resolvedCompetitionEndsAt(draft.window, draft.startsAt, draft.endsAt, timeZone);
   return competitionRuleLine({
     displayUnit: draft.displayUnit,
     endsAt,
@@ -164,16 +203,39 @@ export function competitionFormRuleLine(draft: CompetitionFormDraft, timeZone: s
   });
 }
 
+export function competitionFormRuleCore(draft: CompetitionFormDraft, timeZone: string) {
+  const endsAt = draft.kind === "checkin"
+    ? checkInEndsAt(draft.startsAt, draft.checkInLength, timeZone)
+    : resolvedCompetitionEndsAt(draft.window, draft.startsAt, draft.endsAt, timeZone);
+  const range = formatCompetitionDateRange(draft.startsAt, endsAt, timeZone);
+  const full = competitionFormRuleLine(draft, timeZone);
+  return full.endsWith(` · ${range}`) ? full.slice(0, -(range.length + 3)) : full;
+}
+
+export function competitionFormDates(draft: CompetitionFormDraft, timeZone: string) {
+  const endsAt = draft.kind === "checkin"
+    ? checkInEndsAt(draft.startsAt, draft.checkInLength, timeZone)
+    : resolvedCompetitionEndsAt(draft.window, draft.startsAt, draft.endsAt, timeZone);
+  return formatCompetitionDateRange(draft.startsAt, endsAt, timeZone);
+}
+
 export function emptyCompetitionForm(now: Date, timeZone: string): CompetitionFormDraft {
   const startsAt = defaultCompetitionStart(now, timeZone);
   const endsAt = competitionPresetEndsAt("this_month", startsAt, timeZone);
   const draft: CompetitionFormDraft = {
+    allowManual: true,
+    checkInActivity: "run",
+    checkInEveryDay: false,
+    checkInGoalDays: defaultCheckInGoalDays(30),
+    checkInLength: 30,
     displayUnit: "mi",
     endsAt,
+    kind: "timed",
     metric: "distance",
     minMinutesPerDay: null,
     sportFilter: "run",
     startsAt,
+    startsDirty: false,
     title: "",
     titleDirty: false,
     window: "this_month",
@@ -185,22 +247,54 @@ export function applyCompetitionFormChange(
   draft: CompetitionFormDraft,
   patch: Partial<CompetitionFormDraft>,
   timeZone: string,
+  now = new Date(),
 ): CompetitionFormDraft {
   const next: CompetitionFormDraft = { ...draft, ...patch };
-  if (next.metric === "distance" && (next.sportFilter == null || next.sportFilter === "strength_training")) {
-    next.sportFilter = "run";
+  if (patch.kind && patch.kind !== draft.kind) {
+    if (!next.startsDirty) next.startsAt = defaultCompetitionStart(now, timeZone);
+    if (!next.titleDirty) next.title = "";
+    if (next.kind === "checkin") {
+      next.checkInActivity = "run";
+      next.checkInLength = 30;
+      next.checkInEveryDay = false;
+      next.checkInGoalDays = defaultCheckInGoalDays(30);
+      next.allowManual = true;
+    } else {
+      next.metric = "distance";
+      next.sportFilter = "run";
+      next.window = "this_month";
+      next.displayUnit = "mi";
+      next.minMinutesPerDay = null;
+    }
   }
-  if (next.metric === "minutes" || next.metric === "active_days") {
-    next.sportFilter = null;
-  }
-  if (next.metric !== "active_days") next.minMinutesPerDay = null;
-  if (next.window !== "custom") {
-    next.endsAt = competitionPresetEndsAt(next.window, next.startsAt, timeZone);
+  if (next.kind === "checkin") {
+    if (patch.checkInLength && patch.checkInLength !== draft.checkInLength && !next.checkInEveryDay) {
+      next.checkInGoalDays = defaultCheckInGoalDays(next.checkInLength);
+    }
+    if (next.checkInEveryDay) next.checkInGoalDays = next.checkInLength;
+    const maxGoal = Math.max(1, next.checkInLength - (next.checkInEveryDay ? 0 : 1));
+    if (next.checkInGoalDays < 1) next.checkInGoalDays = 1;
+    if (next.checkInGoalDays > maxGoal) next.checkInGoalDays = maxGoal;
+    if (!next.checkInEveryDay && next.checkInGoalDays >= next.checkInLength) {
+      next.checkInGoalDays = defaultCheckInGoalDays(next.checkInLength);
+    }
+    next.endsAt = checkInEndsAt(next.startsAt, next.checkInLength, timeZone);
   } else {
-    const max = maxCustomEndDate(next.startsAt, timeZone);
-    if (next.endsAt.getTime() > max.getTime()) next.endsAt = max;
-    if (next.endsAt.getTime() < next.startsAt.getTime()) {
-      next.endsAt = endOfZonedDay(next.startsAt, timeZone);
+    if (next.metric === "distance" && (next.sportFilter == null || next.sportFilter === "strength_training")) {
+      next.sportFilter = "run";
+    }
+    if (next.metric === "minutes" || next.metric === "active_days") {
+      next.sportFilter = null;
+    }
+    if (next.metric !== "active_days") next.minMinutesPerDay = null;
+    if (next.window !== "custom") {
+      next.endsAt = competitionPresetEndsAt(next.window, next.startsAt, timeZone);
+    } else {
+      const max = maxCustomEndDate(next.startsAt, timeZone);
+      if (next.endsAt.getTime() > max.getTime()) next.endsAt = max;
+      if (next.endsAt.getTime() < next.startsAt.getTime()) {
+        next.endsAt = endOfZonedDay(next.startsAt, timeZone);
+      }
     }
   }
   if (!next.titleDirty) next.title = suggestedCompetitionTitle(next, timeZone);
@@ -215,13 +309,23 @@ export function draftFromCompetition(detail: CompetitionDetail, timeZone: string
   ).includes(detail.metric as CompetitionFormMetric)
     ? detail.metric as CompetitionFormMetric
     : "distance";
+  const lengthDays = competitionWindowInclusiveDays(startsAt, endsAt, timeZone);
+  const checkInLength: CheckInLength = lengthDays <= 7 ? 7 : lengthDays <= 14 ? 14 : 30;
+  const goal = detail.goalDays ?? defaultCheckInGoalDays(checkInLength);
   return {
+    allowManual: detail.allowManual !== false,
+    checkInActivity: checkInActivityFromSport(detail.sportFilter),
+    checkInEveryDay: goal >= checkInLength,
+    checkInGoalDays: goal,
+    checkInLength,
     displayUnit: detail.displayUnit === "km" || detail.displayUnit === "m" ? detail.displayUnit : "mi",
     endsAt,
+    kind: detail.kind === "checkin" ? "checkin" : "timed",
     metric,
     minMinutesPerDay: detail.minMinutesPerDay,
     sportFilter: detail.sportFilter,
     startsAt,
+    startsDirty: true,
     title: detail.title,
     titleDirty: true,
     window: "custom",
@@ -232,6 +336,22 @@ export function competitionFormPayload(
   draft: CompetitionFormDraft,
   timeZone: string,
 ): CreateCompetitionInput {
+  if (draft.kind === "checkin") {
+    const endsAt = checkInEndsAt(draft.startsAt, draft.checkInLength, timeZone);
+    const sportFilter = draft.checkInActivity === "any" ? null : draft.checkInActivity;
+    return {
+      allowManual: draft.allowManual,
+      autoCredit: true,
+      endsAt: endsAt.toISOString(),
+      goalDays: draft.checkInEveryDay ? draft.checkInLength : draft.checkInGoalDays,
+      kind: "checkin",
+      metric: "checkin_days",
+      sportFilter,
+      startsAt: draft.startsAt.toISOString(),
+      timeZone,
+      title: draft.title.trim().slice(0, COMPETITION_TITLE_MAX),
+    };
+  }
   const endsAt = resolvedCompetitionEndsAt(draft.window, draft.startsAt, draft.endsAt, timeZone);
   return {
     displayUnit: draft.metric === "distance" ? draft.displayUnit : null,

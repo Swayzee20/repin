@@ -309,6 +309,33 @@ export {
 } from "./competitions-copy-home";
 
 export {
+  CHECKIN_LENGTHS,
+  challengesCopy,
+  challengesCopyFamilyIds,
+  checkInActivityFromSport,
+  checkInActivityWording,
+  checkInCreateNotice,
+  checkInHeaderRule,
+  checkInHighlightLine,
+  checkInJoinHelper,
+  checkInPreviewHelper,
+  checkInPreviewRule,
+  checkInTotalDaysLabel,
+  checkInWording,
+  defaultCheckInGoalDays,
+  kindPhrase,
+  leaderboardPreviewHelper,
+  requestListSubtitle,
+  serialCommaNames,
+  suggestedCheckInTitle,
+  undoCheckInActionLabel,
+  viewCheckInWorkoutActionLabel,
+  type CheckInActivity,
+  type CheckInActivityWording,
+  type CheckInLength,
+} from "./challenges-copy";
+
+export {
   cancelConfirmBody,
   competitionsDetailCopy,
   competitionsDetailCopyFamilyIds,

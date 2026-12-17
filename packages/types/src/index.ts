@@ -976,6 +976,10 @@ export interface CompetitionSummary {
   autoCredit?: boolean;
   /** Check-in manual tap. False is "logged {activity} only". */
   allowManual?: boolean;
+  /** Check-in list/home progress. Omitted on leaderboard rows. */
+  progress?: HomeCompetitionCheckInProgress;
+  /** Check-in ended list: how many non-removed entries hit the goal. */
+  goalHitCount?: number;
   startsAt: string;
   endsAt: string | null;
   /** Present on cancelled rows. ISO timestamptz from `competitions.cancelled_at`. */

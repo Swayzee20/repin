@@ -135,6 +135,8 @@ test("check-in route posts and deletes { which } and create always writes auto_c
   assert.equal((checkInBody.match(/getDatabase\(\)/g) ?? []).length, 1);
   assert.equal((undoBody.match(/getDatabase\(\)/g) ?? []).length, 1);
   assert.match(dbCompetitions, /includeStandings: approved && \(joined \|\| isCheckInKind\(input.row\)\)/);
+  assert.match(dbCompetitions, /async function withCheckInListFields/);
+  assert.match(dbCompetitions, /goalHitCount/);
 });
 
 test("list payload includes crew viewerRole even when every section is empty", () => {

@@ -254,6 +254,7 @@ export function HomeComingUpCard({
             <ListRow
               accessibilityLabel={row.accessibilityLabel}
               detail={row.subtitle}
+              detailColor={row.emphasis ? colors.brandPressed : undefined}
               groupedClip={groupedRowClip(index, clipCount)}
               label={row.title}
               onPress={() => onOpenCompetition?.(row.id)}
