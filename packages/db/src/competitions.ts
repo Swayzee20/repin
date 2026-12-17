@@ -1,7 +1,9 @@
 import "server-only";
 
 import type {
+  CheckInWhich,
   CompetitionApprovalStatus,
+  CompetitionCheckInTodayState,
   CompetitionDetail,
   CompetitionKind,
   CompetitionLimits,
@@ -15,6 +17,7 @@ import type {
   CompetitionViewerRole,
   CompetitionViewerStatus,
   CompetitionWinner,
+  HomeCompetitionCheckInProgress,
   HomeCompetitionRow,
 } from "@repin/types";
 import {
@@ -45,17 +48,26 @@ import {
 
 import {
   aggregateCompetitionTotals,
+  autoCheckInDaysFromSessions,
+  checkInDayNumber,
+  checkInDayNumberForLocalDate,
+  checkInStreak,
+  checkInTodayAndYesterday,
+  checkInWindowLength,
   competitionCreditClosesAt,
   competitionJoinClosesAt,
   competitionWinners,
   deriveCompetitionState,
   isCreatorRequestStillVisible,
   isOpenCompetitionState,
+  localDateInCheckInWindow,
   rankCompetitionTotals,
+  unionCheckInDates,
+  type CheckInAutoDay,
   type CompetitionCreditSession,
 } from "./competition-credit";
 import { getDatabase, type Database, type DatabaseTransaction } from "./connection";
-import type { GoalSessionSnapshot } from "./goal-credit";
+import { sessionDistanceMeters, type GoalSessionSnapshot } from "./goal-credit";
 import { activeMembership, openGroup, viewerActiveMembership } from "./membership";
 import * as schema from "./schema";
 import { communityPostVisibleToSql, competitionVisibleToSql } from "./visibility";
@@ -65,7 +77,14 @@ type CompetitionRow = typeof schema.competitions.$inferSelect;
 type EntryRow = typeof schema.competitionEntries.$inferSelect;
 
 const PENDING_UNIQUE = "competitions_group_creator_pending_unique";
+const CHECKIN_UNIQUE = "competition_checkins_competition_id_user_id_local_date_pk";
 const TABLE_MISS_TTL_MS = 30_000;
+const CHECKIN_FORBIDDEN = new Set([
+  "checkin_not_allowed",
+  "checkin_locked",
+  "checkin_not_joined",
+  "checkin_manual_disabled",
+]);
 
 let tablePresentCache: { present: true } | { present: false; checkedAt: number } | null = null;
 
@@ -118,12 +137,17 @@ export async function competitionsAvailable(database: Queryable = getDatabase())
 }
 
 function conflict(code: keyof typeof competitionErrorMessages, message?: string) {
+  const statusCode = code === "kind_not_enabled"
+      || code === "start_in_past"
+      || code === "distance_sport_required"
+    ? 400
+    : CHECKIN_FORBIDDEN.has(code)
+      ? 403
+      : 409;
   return new CompetitionRequestError(
     code,
     message ?? competitionErrorMessages[code],
-    code === "kind_not_enabled" || code === "start_in_past" || code === "distance_sport_required"
-      ? 400
-      : 409,
+    statusCode,
   );
 }
 
@@ -142,6 +166,25 @@ function isPendingUniqueViolation(error: unknown): boolean {
     return true;
   }
   return databaseError.cause ? isPendingUniqueViolation(databaseError.cause) : false;
+}
+
+function isCheckInUniqueViolation(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const databaseError = error as {
+    cause?: unknown;
+    code?: unknown;
+    constraint?: unknown;
+    message?: unknown;
+  };
+  if (
+    databaseError.code === "23505"
+    && (databaseError.constraint === CHECKIN_UNIQUE
+      || (typeof databaseError.message === "string"
+        && databaseError.message.includes(CHECKIN_UNIQUE)))
+  ) {
+    return true;
+  }
+  return databaseError.cause ? isCheckInUniqueViolation(databaseError.cause) : false;
 }
 
 async function requireOpenCrewMember(
@@ -477,6 +520,293 @@ async function loadCreditSessions(
   }));
 }
 
+type StoredCheckin = {
+  userId: string;
+  localDate: string;
+  source: string;
+  workoutId: string | null;
+};
+
+type MemberCheckInProgress = {
+  dates: string[];
+  done: number;
+  streak: number;
+  checkedInToday: boolean;
+  todaySource: "workout" | "manual" | null;
+  todayWorkout: CompetitionCreditSession | null;
+  yesterdayDone: boolean;
+  autoDays: CheckInAutoDay[];
+  manualDates: Set<string>;
+};
+
+function isCheckInKind(row: Pick<CompetitionRow, "kind">) {
+  return row.kind === "checkin";
+}
+
+function checkInLocalDate(value: string | Date) {
+  if (typeof value === "string") return value.slice(0, 10);
+  return value.toISOString().slice(0, 10);
+}
+
+async function loadCheckins(database: Queryable, competitionId: string): Promise<StoredCheckin[]> {
+  const rows = await database
+    .select({
+      userId: schema.competitionCheckins.userId,
+      localDate: schema.competitionCheckins.localDate,
+      source: schema.competitionCheckins.source,
+      workoutId: schema.competitionCheckins.workoutId,
+    })
+    .from(schema.competitionCheckins)
+    .where(eq(schema.competitionCheckins.competitionId, competitionId));
+  return rows.map((row) => ({
+    userId: row.userId,
+    localDate: checkInLocalDate(row.localDate),
+    source: row.source,
+    workoutId: row.workoutId,
+  }));
+}
+
+function todayStateFromProgress(
+  progress: MemberCheckInProgress | undefined,
+): CompetitionCheckInTodayState {
+  if (!progress) return { done: false, source: null, workout: null };
+  const workout = progress.todayWorkout;
+  return {
+    done: progress.checkedInToday,
+    source: progress.todaySource,
+    workout: workout
+      ? {
+        id: workout.id,
+        distance: sessionDistanceMeters(workout),
+        startedAt: workout.occurredAt.toISOString(),
+      }
+      : null,
+  };
+}
+
+function memberCheckInAbilities(input: {
+  row: CompetitionRow;
+  state: CompetitionState;
+  joined: boolean;
+  progress: MemberCheckInProgress | undefined;
+  now: Date;
+}): Pick<CompetitionViewerStatus, "canCheckIn" | "canCheckInYesterday" | "canUndoCheckIn"> {
+  const empty = { canCheckIn: false, canCheckInYesterday: false, canUndoCheckIn: false };
+  if (!isCheckInKind(input.row) || !input.joined) return empty;
+  if (input.state === "ended" || input.state === "cancelled" || input.state === "scheduled") {
+    return empty;
+  }
+  const { today, yesterday } = checkInTodayAndYesterday(input.now, input.row.timeZone);
+  const todayInWindow = localDateInCheckInWindow(
+    today, input.row.startsAt, input.row.endsAt, input.row.timeZone,
+  );
+  const yesterdayInWindow = localDateInCheckInWindow(
+    yesterday, input.row.startsAt, input.row.endsAt, input.row.timeZone,
+  );
+  const manual = input.row.allowManual;
+  const todayDone = Boolean(input.progress?.checkedInToday);
+  const yesterdayDone = Boolean(input.progress?.yesterdayDone);
+  const hasManualToday = Boolean(input.progress?.manualDates.has(today));
+  const hasManualYesterday = Boolean(input.progress?.manualDates.has(yesterday));
+  return {
+    canCheckIn: manual && todayInWindow && !todayDone,
+    canCheckInYesterday: manual && yesterdayInWindow && !yesterdayDone,
+    canUndoCheckIn: (hasManualToday && todayInWindow) || (hasManualYesterday && yesterdayInWindow),
+  };
+}
+
+async function computeCheckInProgressByUser(
+  database: Queryable,
+  row: CompetitionRow,
+  entries: EntryRow[],
+  now: Date,
+  frozen: boolean,
+): Promise<Map<string, MemberCheckInProgress>> {
+  const active = entries.filter(isActiveEntry);
+  const stored = await loadCheckins(database, row.id);
+  const storedByUser = new Map<string, StoredCheckin[]>();
+  for (const item of stored) {
+    const list = storedByUser.get(item.userId) ?? [];
+    list.push(item);
+    storedByUser.set(item.userId, list);
+  }
+  const { today, yesterday } = checkInTodayAndYesterday(now, row.timeZone);
+  const ended = frozen || row.settledAt != null;
+  let sessionsByUser = new Map<string, CompetitionCreditSession[]>();
+  if (!ended && row.autoCredit) {
+    const sessions = await loadCreditSessions(database, {
+      groupId: row.groupId,
+      userIds: active.map((entry) => entry.userId),
+      startsAt: row.startsAt,
+      endsAt: row.endsAt,
+      creditClosesAt: row.creditClosesAt,
+    });
+    for (const session of sessions) {
+      const list = sessionsByUser.get(session.userId) ?? [];
+      list.push(session);
+      sessionsByUser.set(session.userId, list);
+    }
+  } else {
+    sessionsByUser = new Map();
+  }
+
+  const result = new Map<string, MemberCheckInProgress>();
+  for (const entry of active) {
+    const rows = storedByUser.get(entry.userId) ?? [];
+    const manualDates = new Set(
+      rows.filter((item) => item.source === "manual").map((item) => item.localDate),
+    );
+    const storedWorkoutByDate = new Map(
+      rows
+        .filter((item) => item.source === "workout")
+        .map((item) => [item.localDate, item] as const),
+    );
+    const autoDays = ended || !row.autoCredit
+      ? []
+      : autoCheckInDaysFromSessions({
+        sessions: sessionsByUser.get(entry.userId) ?? [],
+        sportFilter: row.sportFilter,
+        window: {
+          startsAt: row.startsAt,
+          endsAt: row.endsAt,
+          creditClosesAt: row.creditClosesAt,
+          joinedAt: entry.joinedAt,
+        },
+        timeZone: row.timeZone,
+        now,
+      });
+    const autoByDate = new Map(autoDays.map((day) => [day.localDate, day.session]));
+    const dates = ended
+      ? [...new Set(rows.map((item) => item.localDate))].sort()
+      : unionCheckInDates(manualDates, autoDays);
+    const doneSet = new Set(dates);
+    const autoToday = autoByDate.get(today) ?? null;
+    const storedWorkoutToday = storedWorkoutByDate.get(today);
+    const todaySource: "workout" | "manual" | null = autoToday || storedWorkoutToday
+      ? "workout"
+      : manualDates.has(today)
+        ? "manual"
+        : null;
+    let todayWorkout: CompetitionCreditSession | null = autoToday;
+    if (!todayWorkout && storedWorkoutToday?.workoutId) {
+      todayWorkout = (sessionsByUser.get(entry.userId) ?? []).find(
+        (session) => session.id === storedWorkoutToday.workoutId,
+      ) ?? null;
+    }
+    result.set(entry.userId, {
+      dates,
+      done: dates.length,
+      streak: ended ? 0 : checkInStreak(doneSet, today),
+      checkedInToday: doneSet.has(today),
+      todaySource,
+      todayWorkout,
+      yesterdayDone: doneSet.has(yesterday),
+      autoDays,
+      manualDates,
+    });
+  }
+  return result;
+}
+
+function checkInStandingRows(input: {
+  progress: Map<string, MemberCheckInProgress>;
+  entries: EntryRow[];
+  viewerId: string;
+  names: Map<string, string>;
+  blocked: Set<string>;
+  goalDays: number | null;
+}): CompetitionStandingRow[] {
+  const rows: CompetitionStandingRow[] = [];
+  for (const entry of input.entries.filter(isActiveEntry)) {
+    if (input.blocked.has(entry.userId)) continue;
+    const progress = input.progress.get(entry.userId);
+    const displayName = input.names.get(entry.userId) ?? "Member";
+    rows.push({
+      userId: entry.userId,
+      displayName,
+      rank: null,
+      tied: false,
+      value: progress?.done ?? 0,
+      isViewer: entry.userId === input.viewerId,
+      goalDays: input.goalDays,
+      streak: progress?.streak ?? 0,
+      days: progress?.dates ?? [],
+      checkedInToday: Boolean(progress?.checkedInToday),
+    });
+  }
+  rows.sort((left, right) => {
+    const byName = left.displayName.localeCompare(right.displayName, undefined, {
+      sensitivity: "base",
+    });
+    if (byName !== 0) return byName;
+    return left.userId.localeCompare(right.userId);
+  });
+  return rows;
+}
+
+async function snapshotCheckInProgress(
+  database: DatabaseTransaction,
+  row: CompetitionRow,
+  entries: EntryRow[],
+  now: Date,
+) {
+  const active = entries.filter(isActiveEntry);
+  const progress = await computeCheckInProgressByUser(database, row, entries, now, false);
+  const stored = await loadCheckins(database, row.id);
+  const storedKeys = new Set(stored.map((item) => `${item.userId}:${item.localDate}`));
+  const inserts: Array<typeof schema.competitionCheckins.$inferInsert> = [];
+  for (const entry of active) {
+    const member = progress.get(entry.userId);
+    if (!member) continue;
+    for (const day of member.autoDays) {
+      if (storedKeys.has(`${entry.userId}:${day.localDate}`)) continue;
+      inserts.push({
+        competitionId: row.id,
+        userId: entry.userId,
+        groupId: row.groupId,
+        localDate: day.localDate,
+        source: "workout",
+        workoutId: day.session.id,
+      });
+    }
+  }
+  if (inserts.length) {
+    await database
+      .insert(schema.competitionCheckins)
+      .values(inserts)
+      .onConflictDoNothing();
+  }
+  for (const entry of active) {
+    const member = progress.get(entry.userId);
+    await database
+      .update(schema.competitionEntries)
+      .set({
+        finalValue: member?.done ?? 0,
+        finalRank: null,
+      })
+      .where(and(
+        eq(schema.competitionEntries.competitionId, row.id),
+        eq(schema.competitionEntries.userId, entry.userId),
+      ));
+  }
+}
+
+function resolveManualCheckInDate(
+  row: CompetitionRow,
+  state: CompetitionState,
+  which: CheckInWhich,
+  now: Date,
+) {
+  if (state === "ended" || state === "cancelled") throw conflict("already_settled");
+  if (state === "scheduled") throw conflict("checkin_not_allowed");
+  const { today, yesterday } = checkInTodayAndYesterday(now, row.timeZone);
+  const ymd = which === "today" ? today : yesterday;
+  if (!localDateInCheckInWindow(ymd, row.startsAt, row.endsAt, row.timeZone)) {
+    throw conflict("checkin_locked");
+  }
+  return ymd;
+}
+
 async function computeLiveTotals(
   database: Queryable,
   row: CompetitionRow,
@@ -514,20 +844,24 @@ async function settleLockedCompetition(
   if (row.settledAt || row.cancelledAt) return row;
   if (!row.creditClosesAt || now.getTime() < row.creditClosesAt.getTime()) return row;
   const entries = await loadEntries(database, row.id);
-  const ranked = await computeLiveTotals(database, row, entries, now);
-  const byUser = new Map(ranked.map((item) => [item.userId, item]));
-  for (const entry of entries.filter(isActiveEntry)) {
-    const rankedRow = byUser.get(entry.userId);
-    await database
-      .update(schema.competitionEntries)
-      .set({
-        finalValue: rankedRow?.value ?? 0,
-        finalRank: rankedRow?.rank ?? null,
-      })
-      .where(and(
-        eq(schema.competitionEntries.competitionId, row.id),
-        eq(schema.competitionEntries.userId, entry.userId),
-      ));
+  if (isCheckInKind(row)) {
+    await snapshotCheckInProgress(database, row, entries, now);
+  } else {
+    const ranked = await computeLiveTotals(database, row, entries, now);
+    const byUser = new Map(ranked.map((item) => [item.userId, item]));
+    for (const entry of entries.filter(isActiveEntry)) {
+      const rankedRow = byUser.get(entry.userId);
+      await database
+        .update(schema.competitionEntries)
+        .set({
+          finalValue: rankedRow?.value ?? 0,
+          finalRank: rankedRow?.rank ?? null,
+        })
+        .where(and(
+          eq(schema.competitionEntries.competitionId, row.id),
+          eq(schema.competitionEntries.userId, entry.userId),
+        ));
+    }
   }
   const [updated] = await database
     .update(schema.competitions)
@@ -663,7 +997,9 @@ function headerStatusFor(
   }
   if (approval === "declined") return "Not approved.";
   if (approval === "expired") return "Expired.";
-  if (state === "cancelled") return "No winner was declared";
+  if (state === "cancelled") {
+    return isCheckInKind(row) ? "This challenge was cancelled." : "No winner was declared";
+  }
   if (state === "ended") return "Results are frozen";
   if (!row.endsAt) return "";
   if (state === "scheduled") {
@@ -725,6 +1061,9 @@ function toSummary(input: {
     sportFilter: input.row.sportFilter as CompetitionSummary["sportFilter"],
     displayUnit: input.row.displayUnit as CompetitionSummary["displayUnit"],
     minMinutesPerDay: input.row.minMinutesPerDay,
+    goalDays: input.row.goalDays,
+    autoCredit: input.row.autoCredit,
+    allowManual: input.row.allowManual,
     startsAt: input.row.startsAt.toISOString(),
     endsAt: input.row.endsAt?.toISOString() ?? null,
     cancelledAt: input.row.cancelledAt?.toISOString() ?? null,
@@ -788,11 +1127,45 @@ async function frozenOrLiveStandings(input: {
   winners: CompetitionWinner[];
   removedFooter: CompetitionRemovedFooterRow[] | null;
   viewerRank: number | undefined;
+  checkInProgress?: Map<string, MemberCheckInProgress>;
 }> {
   if (!input.includeStandings) {
     return { standings: null, winners: [], removedFooter: null, viewerRank: undefined };
   }
   const blocked = await blockedIdsForViewer(input.database, input.viewerId);
+  if (isCheckInKind(input.row)) {
+    const frozen = input.state === "ended" || input.state === "cancelled";
+    const progress = await computeCheckInProgressByUser(
+      input.database,
+      input.row,
+      input.entries,
+      input.now,
+      frozen,
+    );
+    const standings = checkInStandingRows({
+      progress,
+      entries: input.entries,
+      viewerId: input.viewerId,
+      names: input.names,
+      blocked,
+      goalDays: input.row.goalDays,
+    });
+    const removedFooter = input.includeRemovedFooter
+      ? input.entries
+        .filter((entry) => entry.removedAt)
+        .map((entry) => ({
+          userId: entry.userId,
+          displayName: input.names.get(entry.userId) ?? "Member",
+        }))
+      : null;
+    return {
+      standings,
+      winners: [],
+      removedFooter,
+      viewerRank: undefined,
+      checkInProgress: progress,
+    };
+  }
   const useFrozen = input.state === "ended" || input.state === "cancelled";
   let ranked: Array<{ userId: string; value: number; rank: number | null; tied: boolean }>;
   if (useFrozen) {
@@ -874,6 +1247,7 @@ async function assembleDetail(input: {
     now: input.now,
   });
   const joined = viewer.joined;
+  const approved = asApproval(input.row.approvalStatus) === "approved";
   const ranked = await frozenOrLiveStandings({
     database: input.database,
     row: input.row,
@@ -882,10 +1256,18 @@ async function assembleDetail(input: {
     viewerId: input.userId,
     names,
     now: input.now,
-    includeStandings: joined && asApproval(input.row.approvalStatus) === "approved",
+    includeStandings: approved && (joined || isCheckInKind(input.row)),
     includeRemovedFooter: role === "owner" || role === "creator",
   });
   if (ranked.viewerRank != null) viewer.rank = ranked.viewerRank;
+  const checkInProgress = ranked.checkInProgress?.get(input.userId);
+  Object.assign(viewer, memberCheckInAbilities({
+    row: input.row,
+    state,
+    joined,
+    progress: checkInProgress,
+    now: input.now,
+  }));
   const limits = await viewerLimits(input.database, {
     groupId: input.row.groupId,
     userId: input.userId,
@@ -893,6 +1275,14 @@ async function assembleDetail(input: {
     timeZone: input.row.timeZone,
     now: input.now,
   });
+  const extras = isCheckInKind(input.row) && approved
+    ? {
+      todayState: todayStateFromProgress(checkInProgress),
+      yesterdayOpen: Boolean(viewer.canCheckInYesterday),
+      goalHit: (checkInProgress?.done ?? 0) >= (input.row.goalDays ?? Number.POSITIVE_INFINITY)
+        && (input.row.goalDays ?? 0) > 0,
+    }
+    : {};
   return {
     ...toSummary({
       row: input.row,
@@ -910,6 +1300,7 @@ async function assembleDetail(input: {
     winners: ranked.winners,
     removedFooter: ranked.removedFooter,
     limits,
+    ...extras,
   };
 }
 
@@ -947,6 +1338,9 @@ function insertValues(input: CreateCompetitionInput, extra: {
     movementName: input.movementName ?? null,
     prKey: input.prKey ?? null,
     displayUnit: input.metric === "distance" ? (input.displayUnit ?? "mi") : input.displayUnit ?? null,
+    goalDays: input.kind === "checkin" ? input.goalDays ?? null : null,
+    autoCredit: input.kind === "checkin" ? true : false,
+    allowManual: input.kind === "checkin" ? input.allowManual ?? true : true,
     timeZone: input.timeZone,
     startsAt,
     endsAt,
@@ -1082,7 +1476,12 @@ export async function listCompetitionsForMember(input: {
     const viewer = viewerAbilities({
       row, state, role, userId: input.userId, entry, now,
     });
-    if (asApproval(row.approvalStatus) === "approved" && viewer.joined && state !== "scheduled") {
+    if (
+      asApproval(row.approvalStatus) === "approved"
+      && viewer.joined
+      && state !== "scheduled"
+      && !isCheckInKind(row)
+    ) {
       const ranked = await frozenOrLiveStandings({
         database: getDatabase(),
         row,
@@ -1224,6 +1623,9 @@ export async function updateCompetitionForMember(input: {
           movementName: values.movementName,
           prKey: values.prKey,
           displayUnit: values.displayUnit,
+          goalDays: values.goalDays,
+          autoCredit: values.autoCredit,
+          allowManual: values.allowManual,
           timeZone: values.timeZone,
           startsAt: values.startsAt,
           endsAt: values.endsAt,
@@ -1681,20 +2083,24 @@ export async function cancelCompetitionForMember(input: {
     const state = derivedState(row, now);
     if (state === "ended") throw conflict("already_settled");
     const entries = await loadEntries(transaction, row.id);
-    const ranked = await computeLiveTotals(transaction, row, entries, now);
-    const byUser = new Map(ranked.map((item) => [item.userId, item]));
-    for (const entry of entries.filter(isActiveEntry)) {
-      const rankedRow = byUser.get(entry.userId);
-      await transaction
-        .update(schema.competitionEntries)
-        .set({
-          finalValue: rankedRow?.value ?? 0,
-          finalRank: rankedRow?.rank ?? null,
-        })
-        .where(and(
-          eq(schema.competitionEntries.competitionId, row.id),
-          eq(schema.competitionEntries.userId, entry.userId),
-        ));
+    if (isCheckInKind(row)) {
+      await snapshotCheckInProgress(transaction, row, entries, now);
+    } else {
+      const ranked = await computeLiveTotals(transaction, row, entries, now);
+      const byUser = new Map(ranked.map((item) => [item.userId, item]));
+      for (const entry of entries.filter(isActiveEntry)) {
+        const rankedRow = byUser.get(entry.userId);
+        await transaction
+          .update(schema.competitionEntries)
+          .set({
+            finalValue: rankedRow?.value ?? 0,
+            finalRank: rankedRow?.rank ?? null,
+          })
+          .where(and(
+            eq(schema.competitionEntries.competitionId, row.id),
+            eq(schema.competitionEntries.userId, entry.userId),
+          ));
+      }
     }
     const [updated] = await transaction
       .update(schema.competitions)
@@ -1779,6 +2185,262 @@ export async function removeCompetitionEntryForMember(input: {
   });
 }
 
+export async function checkInForMember(input: {
+  userId: string;
+  groupId: string;
+  competitionId: string;
+  which: CheckInWhich;
+  now?: Date;
+}): Promise<CompetitionDetail | null> {
+  if (!await competitionsAvailable()) return null;
+  const now = input.now ?? new Date();
+  try {
+    return await getDatabase().transaction(async (transaction) => {
+      const membership = await requireOpenCrewMember(transaction, input);
+      if (!membership) return null;
+      const [row] = await transaction
+        .select()
+        .from(schema.competitions)
+        .where(and(
+          eq(schema.competitions.id, input.competitionId),
+          eq(schema.competitions.groupId, input.groupId),
+        ))
+        .limit(1)
+        .for("update");
+      if (!row) return null;
+      const owner = isCurrentOwner(membership, input.userId);
+      if (!visibleToAppLayer(row, input.userId, owner, now)) return null;
+      if (!isCheckInKind(row) || asApproval(row.approvalStatus) !== "approved") {
+        throw conflict("checkin_not_allowed");
+      }
+      const state = derivedState(row, now);
+      const entries = await loadEntries(transaction, row.id);
+      const entry = entries.find((item) => item.userId === input.userId);
+      if (!entry || !isActiveEntry(entry)) throw conflict("checkin_not_joined");
+      if (!row.allowManual) throw conflict("checkin_manual_disabled");
+      const ymd = resolveManualCheckInDate(row, state, input.which, now);
+      const frozen = state === "ended" || state === "cancelled";
+      const progress = await computeCheckInProgressByUser(
+        transaction, row, entries, now, frozen,
+      );
+      const member = progress.get(input.userId);
+      if (member?.dates.includes(ymd)) throw conflict("checkin_already_done");
+      await transaction.insert(schema.competitionCheckins).values({
+        competitionId: row.id,
+        userId: input.userId,
+        groupId: input.groupId,
+        localDate: ymd,
+        source: "manual",
+        workoutId: null,
+      });
+      return assembleDetail({
+        database: transaction, row, membership, userId: input.userId, now,
+      });
+    });
+  } catch (error) {
+    if (isCheckInUniqueViolation(error)) throw conflict("checkin_already_done");
+    throw error;
+  }
+}
+
+export async function undoCheckInForMember(input: {
+  userId: string;
+  groupId: string;
+  competitionId: string;
+  which: CheckInWhich;
+  now?: Date;
+}): Promise<CompetitionDetail | null> {
+  if (!await competitionsAvailable()) return null;
+  const now = input.now ?? new Date();
+  return getDatabase().transaction(async (transaction) => {
+    const membership = await requireOpenCrewMember(transaction, input);
+    if (!membership) return null;
+    const [row] = await transaction
+      .select()
+      .from(schema.competitions)
+      .where(and(
+        eq(schema.competitions.id, input.competitionId),
+        eq(schema.competitions.groupId, input.groupId),
+      ))
+      .limit(1)
+      .for("update");
+    if (!row) return null;
+    const owner = isCurrentOwner(membership, input.userId);
+    if (!visibleToAppLayer(row, input.userId, owner, now)) return null;
+    if (!isCheckInKind(row) || asApproval(row.approvalStatus) !== "approved") {
+      throw conflict("checkin_not_allowed");
+    }
+    const state = derivedState(row, now);
+    const entries = await loadEntries(transaction, row.id);
+    const entry = entries.find((item) => item.userId === input.userId);
+    if (!entry || !isActiveEntry(entry)) throw conflict("checkin_not_joined");
+    const ymd = resolveManualCheckInDate(row, state, input.which, now);
+    const [existing] = await transaction
+      .select({
+        source: schema.competitionCheckins.source,
+      })
+      .from(schema.competitionCheckins)
+      .where(and(
+        eq(schema.competitionCheckins.competitionId, row.id),
+        eq(schema.competitionCheckins.userId, input.userId),
+        eq(schema.competitionCheckins.localDate, ymd),
+      ))
+      .limit(1)
+      .for("update");
+    if (!existing || existing.source !== "manual") {
+      throw conflict("checkin_not_allowed");
+    }
+    await transaction
+      .delete(schema.competitionCheckins)
+      .where(and(
+        eq(schema.competitionCheckins.competitionId, row.id),
+        eq(schema.competitionCheckins.userId, input.userId),
+        eq(schema.competitionCheckins.localDate, ymd),
+        eq(schema.competitionCheckins.source, "manual"),
+      ));
+    return assembleDetail({
+      database: transaction, row, membership, userId: input.userId, now,
+    });
+  });
+}
+
+export async function listCheckInCreditsForSessions(input: {
+  groupId: string;
+  sessionIds: string[];
+  now?: Date;
+}): Promise<Map<string, { title: string; day: number }>> {
+  const credits = new Map<string, { title: string; day: number; startsAt: number; id: string }>();
+  if (!input.sessionIds.length) return new Map();
+  if (!await competitionsAvailable()) return new Map();
+  const now = input.now ?? new Date();
+  const database = getDatabase();
+  const challenges = await database
+    .select()
+    .from(schema.competitions)
+    .where(and(
+      eq(schema.competitions.groupId, input.groupId),
+      eq(schema.competitions.kind, "checkin"),
+      eq(schema.competitions.approvalStatus, "approved"),
+      eq(schema.competitions.autoCredit, true),
+      isNull(schema.competitions.cancelledAt),
+    ));
+  if (!challenges.length) return new Map();
+
+  const entries = await database
+    .select()
+    .from(schema.competitionEntries)
+    .where(inArray(
+      schema.competitionEntries.competitionId,
+      challenges.map((row) => row.id),
+    ));
+  const stored = await database
+    .select({
+      competitionId: schema.competitionCheckins.competitionId,
+      userId: schema.competitionCheckins.userId,
+      localDate: schema.competitionCheckins.localDate,
+      source: schema.competitionCheckins.source,
+      workoutId: schema.competitionCheckins.workoutId,
+    })
+    .from(schema.competitionCheckins)
+    .where(inArray(
+      schema.competitionCheckins.competitionId,
+      challenges.map((row) => row.id),
+    ));
+
+  const live = challenges.filter((row) => !row.settledAt);
+  const boundingStarts = live.reduce(
+    (earliest, row) => (row.startsAt.getTime() < earliest ? row.startsAt.getTime() : earliest),
+    Number.POSITIVE_INFINITY,
+  );
+  const liveUserIds = [...new Set(
+    entries
+      .filter((entry) => live.some((row) => row.id === entry.competitionId) && isActiveEntry(entry))
+      .map((entry) => entry.userId),
+  )];
+  const sessions = live.length && liveUserIds.length && Number.isFinite(boundingStarts)
+    ? await loadCreditSessions(database, {
+      groupId: input.groupId,
+      userIds: liveUserIds,
+      startsAt: new Date(boundingStarts),
+      endsAt: null,
+      creditClosesAt: null,
+    })
+    : [];
+  const sessionsByUser = new Map<string, CompetitionCreditSession[]>();
+  for (const session of sessions) {
+    const list = sessionsByUser.get(session.userId) ?? [];
+    list.push(session);
+    sessionsByUser.set(session.userId, list);
+  }
+  const sessionIdSet = new Set(input.sessionIds);
+
+  function consider(sessionId: string, title: string, day: number, startsAt: Date, id: string) {
+    if (!sessionIdSet.has(sessionId)) return;
+    const existing = credits.get(sessionId);
+    if (
+      existing
+      && (existing.startsAt < startsAt.getTime()
+        || (existing.startsAt === startsAt.getTime() && existing.id < id))
+    ) {
+      return;
+    }
+    credits.set(sessionId, { title, day, startsAt: startsAt.getTime(), id });
+  }
+
+  for (const challenge of challenges) {
+    const frozen = Boolean(challenge.settledAt);
+    const challengeEntries = entries.filter(
+      (entry) => entry.competitionId === challenge.id && isActiveEntry(entry),
+    );
+    if (frozen) {
+      for (const row of stored) {
+        if (row.competitionId !== challenge.id || row.source !== "workout" || !row.workoutId) {
+          continue;
+        }
+        const localDate = checkInLocalDate(row.localDate);
+        const day = checkInDayNumberForLocalDate(
+          localDate,
+          challenge.startsAt,
+          challenge.endsAt,
+          challenge.timeZone,
+        );
+        consider(row.workoutId, challenge.title, day, challenge.startsAt, challenge.id);
+      }
+      continue;
+    }
+    for (const entry of challengeEntries) {
+      const autoDays = autoCheckInDaysFromSessions({
+        sessions: sessionsByUser.get(entry.userId) ?? [],
+        sportFilter: challenge.sportFilter,
+        window: {
+          startsAt: challenge.startsAt,
+          endsAt: challenge.endsAt,
+          creditClosesAt: challenge.creditClosesAt,
+          joinedAt: entry.joinedAt,
+        },
+        timeZone: challenge.timeZone,
+        now,
+      });
+      for (const day of autoDays) {
+        const dayNumber = checkInDayNumber(
+          day.session.occurredAt,
+          challenge.startsAt,
+          challenge.endsAt,
+          challenge.timeZone,
+        );
+        consider(day.session.id, challenge.title, dayNumber, challenge.startsAt, challenge.id);
+      }
+    }
+  }
+
+  return new Map(
+    [...credits.entries()].map(([sessionId, credit]) => [
+      sessionId,
+      { title: credit.title, day: credit.day },
+    ]),
+  );
+}
+
 export async function getHomeCompetitionFields(input: {
   groupId: string;
   viewerUserId: string;
@@ -1831,7 +2493,35 @@ export async function getHomeCompetitionFields(input: {
   for (const item of open) {
     const state = derivedState(item.competition, now);
     let rank: number | null = null;
-    if (state !== "scheduled") {
+    let progress: HomeCompetitionCheckInProgress | undefined;
+    if (isCheckInKind(item.competition)) {
+      const entries = await loadEntries(getDatabase(), item.competition.id);
+      const frozen = state === "ended" || state === "cancelled";
+      const byUser = await computeCheckInProgressByUser(
+        getDatabase(),
+        item.competition,
+        entries,
+        now,
+        frozen,
+      );
+      const member = byUser.get(input.viewerUserId);
+      progress = {
+        done: member?.done ?? 0,
+        goal: item.competition.goalDays ?? 0,
+        dayNumber: checkInDayNumber(
+          now,
+          item.competition.startsAt,
+          item.competition.endsAt,
+          item.competition.timeZone,
+        ),
+        length: checkInWindowLength(
+          item.competition.startsAt,
+          item.competition.endsAt,
+          item.competition.timeZone,
+        ),
+        checkedInToday: Boolean(member?.checkedInToday),
+      };
+    } else if (state !== "scheduled") {
       const entries = await loadEntries(getDatabase(), item.competition.id);
       const ranked = await computeLiveTotals(getDatabase(), item.competition, entries, now);
       rank = ranked.find((row) => row.userId === input.viewerUserId)?.rank ?? null;
@@ -1843,6 +2533,8 @@ export async function getHomeCompetitionFields(input: {
       endsAt: item.competition.endsAt?.toISOString() ?? null,
       startsAt: item.competition.startsAt.toISOString(),
       state,
+      kind: item.competition.kind as CompetitionKind,
+      ...(progress ? { progress } : {}),
     });
   }
   fields.competitions = rows;

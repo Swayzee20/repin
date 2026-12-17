@@ -772,6 +772,11 @@ export interface WorkoutFeedItem {
   latestComment?: CommunityLatestComment | null;
   prBadges?: PrBadge[];
   goalBadges?: GoalBadge[];
+  /**
+   * Highlights line for an automatic check-in only. Computed on read from the
+   * same union as progress; taps never post and never appear here.
+   */
+  checkinCredit?: { title: string; day: number };
 }
 
 export interface WorkoutDetailMetric {
@@ -948,6 +953,12 @@ export interface CompetitionViewerStatus {
   canWithdraw: boolean;
   canEdit: boolean;
   canResend?: boolean;
+  /** Check-in: joined, live/grace, allow_manual, today still open. */
+  canCheckIn?: boolean;
+  /** Check-in: yesterday local is in the window and still open. */
+  canCheckInYesterday?: boolean;
+  /** Check-in: a manual row exists for today or yesterday. */
+  canUndoCheckIn?: boolean;
 }
 
 export interface CompetitionSummary {
@@ -1005,6 +1016,34 @@ export interface CompetitionStandingRow {
   tied: boolean;
   value: number | null;
   isViewer: boolean;
+  /** Check-in: N of the window. */
+  goalDays?: number | null;
+  /** Check-in: consecutive done days ending today if done, else yesterday. 0 when < 2 or ended. */
+  streak?: number;
+  /** Check-in: local dates (YYYY-MM-DD in the challenge time zone) that are done. */
+  days?: string[];
+  /** Check-in: viewer's today is done on this row. */
+  checkedInToday?: boolean;
+}
+
+export interface CompetitionCheckInWorkout {
+  id: string;
+  distance: number | null;
+  startedAt: string;
+}
+
+export interface CompetitionCheckInTodayState {
+  done: boolean;
+  source: "workout" | "manual" | null;
+  workout: CompetitionCheckInWorkout | null;
+}
+
+export interface HomeCompetitionCheckInProgress {
+  done: number;
+  goal: number;
+  dayNumber: number;
+  length: number;
+  checkedInToday: boolean;
 }
 
 export interface CompetitionWinner {
@@ -1030,6 +1069,10 @@ export interface CompetitionDetail extends CompetitionSummary {
   winners: CompetitionWinner[];
   removedFooter: CompetitionRemovedFooterRow[] | null;
   limits: CompetitionLimits;
+  /** Check-in viewer extras. Omitted on leaderboard kinds. */
+  todayState?: CompetitionCheckInTodayState;
+  yesterdayOpen?: boolean;
+  goalHit?: boolean;
 }
 
 export interface HomeCompetitionRow {
@@ -1039,6 +1082,9 @@ export interface HomeCompetitionRow {
   endsAt: string | null;
   startsAt: string;
   state: CompetitionState;
+  kind?: CompetitionKind;
+  /** Check-in Coming up progress. Omitted on leaderboard rows. */
+  progress?: HomeCompetitionCheckInProgress;
 }
 
 export interface HomeData {

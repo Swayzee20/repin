@@ -5,6 +5,10 @@ import { test } from "node:test";
 
 import {
   aggregateCompetitionTotals,
+  autoCheckInDaysFromSessions,
+  checkInDayNumber,
+  checkInStreak,
+  checkInTodayAndYesterday,
   competitionCreditClosesAt,
   competitionJoinClosesAt,
   competitionLocalDayKey,
@@ -12,10 +16,13 @@ import {
   deriveCompetitionState,
   isCompetitionSessionAdmitted,
   isCreatorRequestStillVisible,
+  localDateInCheckInWindow,
   qualifyingCompetitionSessions,
   rankCompetitionTotals,
   sessionMatchesCompetitionSport,
+  shiftLocalDate,
   totalForQualifyingSessions,
+  unionCheckInDates,
   type CompetitionAdmissionWindow,
   type CompetitionCreditSession,
 } from "../src/competition-credit";
@@ -499,4 +506,131 @@ test("declined and expired requests hide 7 days after decided_at or starts_at", 
     startsAt,
     now: new Date("2026-11-30T06:00:00.000Z"),
   }), false);
+});
+
+test("check-in auto days union sport_filter, null=all, and one credit per local day", () => {
+  const run = session({ id: "run", workoutType: "run" });
+  const walk = session({
+    id: "walk",
+    workoutType: "walk",
+    occurredAt: new Date("2026-11-24T18:00:00.000Z"),
+    createdAt: new Date("2026-11-24T18:30:00.000Z"),
+  });
+  const secondRun = session({
+    id: "run-2",
+    workoutType: "run",
+    occurredAt: new Date("2026-11-24T20:00:00.000Z"),
+    createdAt: new Date("2026-11-24T20:30:00.000Z"),
+  });
+  const runOnly = autoCheckInDaysFromSessions({
+    sessions: [run, walk, secondRun],
+    sportFilter: "run",
+    window,
+    timeZone,
+    now: nowDuring,
+  });
+  assert.deepEqual(runOnly.map((day) => day.localDate), ["2026-11-24"]);
+  assert.equal(runOnly[0]?.session.id, "run");
+
+  const anyWorkout = autoCheckInDaysFromSessions({
+    sessions: [run, walk],
+    sportFilter: null,
+    window,
+    timeZone,
+    now: nowDuring,
+  });
+  assert.equal(anyWorkout.length, 1);
+  assert.equal(anyWorkout[0]?.session.id, "run");
+
+  const walkDay = session({
+    id: "walk-next",
+    workoutType: "walk",
+    occurredAt: new Date("2026-11-25T18:00:00.000Z"),
+    createdAt: new Date("2026-11-25T18:30:00.000Z"),
+  });
+  const allTypes = autoCheckInDaysFromSessions({
+    sessions: [run, walkDay],
+    sportFilter: null,
+    window,
+    timeZone,
+    now: nowDuring,
+  });
+  assert.deepEqual(allTypes.map((day) => day.localDate), ["2026-11-24", "2026-11-25"]);
+});
+
+test("check-in auto follows 72h admission; a pre-join run on join day is not auto-credited", () => {
+  const lateLog = session({
+    id: "late",
+    occurredAt: new Date("2026-11-24T17:00:00.000Z"),
+    createdAt: new Date("2026-11-28T18:00:00.000Z"),
+  });
+  assert.equal(
+    autoCheckInDaysFromSessions({
+      sessions: [lateLog],
+      sportFilter: "run",
+      window,
+      timeZone,
+      now: new Date("2026-11-28T19:00:00.000Z"),
+    }).length,
+    0,
+  );
+
+  const within72h = session({
+    id: "ok",
+    occurredAt: new Date("2026-11-24T17:00:00.000Z"),
+    createdAt: new Date("2026-11-27T16:00:00.000Z"),
+  });
+  assert.equal(
+    autoCheckInDaysFromSessions({
+      sessions: [within72h],
+      sportFilter: "run",
+      window,
+      timeZone,
+      now: new Date("2026-11-27T18:00:00.000Z"),
+    })[0]?.localDate,
+    "2026-11-24",
+  );
+
+  const joinDay = {
+    startsAt,
+    endsAt,
+    creditClosesAt,
+    joinedAt: new Date("2026-11-23T18:00:00.000Z"),
+  };
+  const preJoin = session({
+    id: "pre-join",
+    occurredAt: new Date("2026-11-23T12:00:00.000Z"),
+    createdAt: new Date("2026-11-23T12:30:00.000Z"),
+  });
+  assert.equal(
+    autoCheckInDaysFromSessions({
+      sessions: [preJoin],
+      sportFilter: "run",
+      window: joinDay,
+      timeZone,
+      now: new Date("2026-11-23T20:00:00.000Z"),
+    }).length,
+    0,
+  );
+});
+
+test("check-in streak ends today if done else yesterday, and window helpers use local dates", () => {
+  assert.equal(checkInStreak(["2026-12-04", "2026-12-05", "2026-12-06"], "2026-12-06"), 3);
+  assert.equal(checkInStreak(["2026-12-04", "2026-12-05"], "2026-12-06"), 2);
+  assert.equal(checkInStreak(["2026-12-06"], "2026-12-06"), 0);
+  assert.equal(shiftLocalDate("2026-12-01", -1, timeZone), "2026-11-30");
+  const { today, yesterday } = checkInTodayAndYesterday(
+    new Date("2026-12-06T06:00:00.000Z"),
+    timeZone,
+  );
+  assert.equal(today, "2026-12-06");
+  assert.equal(yesterday, "2026-12-05");
+  assert.equal(localDateInCheckInWindow("2026-11-23", startsAt, endsAt, timeZone), true);
+  assert.equal(localDateInCheckInWindow("2026-11-22", startsAt, endsAt, timeZone), false);
+  assert.equal(checkInDayNumber(new Date("2026-11-23T18:00:00.000Z"), startsAt, endsAt, timeZone), 1);
+  assert.equal(checkInDayNumber(new Date("2026-11-29T18:00:00.000Z"), startsAt, endsAt, timeZone), 7);
+  assert.deepEqual(
+    unionCheckInDates(["2026-11-24"], [{ localDate: "2026-11-24" }, { localDate: "2026-11-25" }]),
+    ["2026-11-24", "2026-11-25"],
+  );
 });
