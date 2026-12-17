@@ -259,3 +259,32 @@ test("production competition screens never hardcode a person's name", () => {
     assert.equal(code.includes("creatorDisplayName"), false, path);
   }
 });
+
+test("check-in screens wire grid, today card, home progress, and highlights line", () => {
+  const detail = source("./competitions/detail.tsx");
+  const today = source("./competitions/checkin-today-card.tsx");
+  const grid = source("./competitions/checkin-grid.tsx");
+  const crew = source("./competitions/checkin-crew-progress.tsx");
+  const form = source("./competitions/form.tsx");
+  const home = source("./home.tsx");
+  const feed = source("./components.tsx");
+  const pane = source("./competitions/competitions-pane.tsx");
+  const theme = source("./theme.ts");
+  assert.match(detail, /CheckInTodayCard/);
+  assert.match(detail, /CheckInCrewProgress/);
+  assert.match(detail, /CheckInYourDays/);
+  assert.match(detail, /CheckInSummaryCard/);
+  assert.match(detail, /DET-13-CI|checkInJoinHelperFor/);
+  assert.match(today, /minHeight: size\.hit/);
+  assert.match(today, /VO-UNDO/);
+  assert.match(grid, /accessibilityElementsHidden/);
+  assert.match(crew, /orderCheckInStandings/);
+  assert.match(form, /challengesCopy\["KND-02"\]/);
+  assert.match(form, /challengesCopy\["KND-03"\]/);
+  assert.match(home, /detailColor=\{row\.emphasis \? colors\.brandPressed/);
+  assert.match(feed, /checkInHighlightLine/);
+  assert.match(pane, /runCompetitionCheckIn/);
+  assert.match(pane, /WorkoutDetailModal/);
+  assert.match(theme, /checkInGrid/);
+  assert.equal(theme.includes("ExpoStatusBar.getVerticalBarEdge"), false);
+});

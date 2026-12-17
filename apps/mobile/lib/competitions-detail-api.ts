@@ -1,4 +1,4 @@
-import type { CompetitionDetail } from "@repin/types";
+import type { CheckInWhich, CompetitionDetail } from "@repin/types";
 
 import { apiErrorMessage } from "./api";
 import { markWorkoutDataStale } from "./data-freshness";
@@ -118,4 +118,36 @@ export async function removeCompetitionEntry(input: {
 
 export function isCompetitionNotFound(error: unknown) {
   return Boolean(error && typeof error === "object" && "status" in error && error.status === 404);
+}
+
+export async function postCompetitionCheckIn(input: {
+  competitionId: string;
+  groupId: string;
+  which: CheckInWhich;
+}): Promise<CompetitionDetail> {
+  const headers = await authHeader();
+  const response = await fetch(competitionUrl(input.groupId, input.competitionId, "/check-in"), {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ which: input.which }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  const body = await readJson<{ competition?: CompetitionDetail } | CompetitionDetail>(response);
+  return unwrapCompetition(body);
+}
+
+export async function undoCompetitionCheckIn(input: {
+  competitionId: string;
+  groupId: string;
+  which: CheckInWhich;
+}): Promise<CompetitionDetail> {
+  const headers = await authHeader();
+  const response = await fetch(competitionUrl(input.groupId, input.competitionId, "/check-in"), {
+    method: "DELETE",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ which: input.which }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  const body = await readJson<{ competition?: CompetitionDetail } | CompetitionDetail>(response);
+  return unwrapCompetition(body);
 }

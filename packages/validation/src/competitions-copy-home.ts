@@ -1,6 +1,7 @@
 import type { HomeCompetitionRow } from "@repin/types";
 
 import { zonedParts } from "./calendar";
+import { challengesCopy } from "./challenges-copy";
 import { interpolateCompetitionCopy } from "./competitions-copy";
 import { competitionCountdown } from "./competitions";
 
@@ -43,6 +44,7 @@ export const competitionsHomeCopyFamilyIds = [
 
 export type HomeComingUpCompetitionRow = {
   accessibilityLabel: string;
+  emphasis?: boolean;
   id: string;
   subtitle: string;
   title: string;
@@ -101,6 +103,20 @@ function comingUpCompetitionRow(
 ): HomeComingUpCompetitionRow | null {
   const title = item.title.trim();
   if (!title) return null;
+  if (item.kind === "checkin" && item.progress && (item.state === "active" || item.state === "settling")) {
+    const open = !item.progress.checkedInToday;
+    const subtitle = interpolateCompetitionCopy(
+      open ? challengesCopy["CI-78"].open : challengesCopy["CI-78"].done,
+      { d: Math.max(1, item.progress.dayNumber), L: item.progress.length },
+    );
+    return {
+      accessibilityLabel: `${title}, ${subtitle.replaceAll(" · ", ", ")}`,
+      emphasis: open,
+      id: item.id,
+      subtitle,
+      title,
+    };
+  }
   if (item.state === "scheduled") {
     const date = formatHomeCompetitionDate(new Date(item.startsAt), timeZone);
     return {

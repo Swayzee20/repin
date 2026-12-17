@@ -67,6 +67,72 @@ export function competitionStandingFixture(
   };
 }
 
+export function checkInDetailFixture(
+  overrides: Partial<CompetitionDetail> = {},
+): CompetitionDetail {
+  return competitionDetailFixture({
+    id: "comp-checkin-nov",
+    title: "30-day run",
+    kind: "checkin",
+    metric: "checkin_days",
+    sportFilter: "run",
+    displayUnit: null,
+    goalDays: 20,
+    autoCredit: true,
+    allowManual: true,
+    startsAt: "2026-11-16T06:00:00.000Z",
+    endsAt: "2026-12-16T05:59:59.000Z",
+    headerStatus: "Day 7 of 30 · 5 of 6 members in",
+    todayState: { done: false, source: null, workout: null },
+    yesterdayOpen: true,
+    goalHit: false,
+    standings: [
+      competitionStandingFixture({
+        userId: "user-josue",
+        displayName: "Josue",
+        rank: null,
+        value: 6,
+        isViewer: true,
+        goalDays: 20,
+        streak: 3,
+        days: ["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21"],
+        checkedInToday: false,
+      }),
+      competitionStandingFixture({
+        userId: "user-alex",
+        displayName: "Alex P.",
+        rank: null,
+        value: 4,
+        isViewer: false,
+        goalDays: 20,
+        streak: 0,
+        days: ["2026-11-16", "2026-11-18", "2026-11-19", "2026-11-20"],
+        checkedInToday: false,
+      }),
+      competitionStandingFixture({
+        userId: "user-maya",
+        displayName: "Maya L.",
+        rank: null,
+        value: 20,
+        isViewer: false,
+        goalDays: 20,
+        streak: 5,
+        days: ["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21"],
+        checkedInToday: true,
+      }),
+    ],
+    viewer: viewer({
+      role: "member",
+      joined: true,
+      canLeave: true,
+      canCheckIn: true,
+      canCheckInYesterday: true,
+      canUndoCheckIn: false,
+    }),
+    ...overrides,
+  });
+}
+
 export function competitionDetailFixture(
   overrides: Partial<CompetitionDetail> = {},
 ): CompetitionDetail {

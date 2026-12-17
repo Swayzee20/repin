@@ -74,6 +74,27 @@ export const calendar = {
   dayRing: 1.5,
 } as const;
 
+/** Check-in grid strip (DESIGN-LANGUAGE.md §3). Folded Duo uses gapNarrow at L=30. */
+export const checkInGrid = {
+  cellHeight: 8,
+  gap: 2,
+  gapNarrow: 1.5,
+  minCellWidth: 7,
+  radius: 2,
+  wrapRowGap: 3,
+  todayBorder: 1.5,
+  toComeBorder: 1,
+  legendSwatch: 8,
+  chipGlyph: 8,
+  chipSize: 16,
+  barHeight: 6,
+  barRadius: 3,
+  personRow: 56,
+  avatar: 32,
+  doneCheck: 28,
+  legendMinHeight: 30,
+} as const;
+
 /** Home Goal progress ring (DESIGN-LANGUAGE.md §3). Same size on every layout. */
 export const progressRing = {
   diameter: spacing.huge,
@@ -115,6 +136,18 @@ export const fonts = {
   semibold: "Barlow_600SemiBold",
   bold: "Barlow_700Bold",
   display: "BarlowCondensed_700Bold",
+} as const;
+
+/** Local display sizes from Challenges SPEC §4.5 (not type.* tokens). */
+export const checkInType = {
+  cardTitle: { fontFamily: fonts.display, fontSize: 18, lineHeight: 22 },
+  previewTitle: { fontFamily: fonts.display, fontSize: 17, lineHeight: 21 },
+  modalTitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 24 },
+  kindTile: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 20 },
+  headerRule: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 16 },
+  headerStatus: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 },
+  leaderboardRule: { fontFamily: fonts.medium, fontSize: 10, lineHeight: 14 },
+  toast: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 },
 } as const;
 
 /** Tabular figures for standings, stats, and the ring (DESIGN-LANGUAGE.md §2.2). */

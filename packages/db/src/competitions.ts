@@ -1044,6 +1044,53 @@ async function viewerLimits(
   };
 }
 
+async function withCheckInListFields(input: {
+  database: Queryable;
+  now: Date;
+  row: CompetitionRow;
+  state: CompetitionState;
+  entries: EntryRow[];
+  summary: CompetitionSummary;
+  userId: string;
+}): Promise<CompetitionSummary> {
+  if (!isCheckInKind(input.row)) return input.summary;
+  const frozen = input.state === "ended" || input.state === "cancelled";
+  const byUser = await computeCheckInProgressByUser(
+    input.database,
+    input.row,
+    input.entries,
+    input.now,
+    frozen,
+  );
+  const member = byUser.get(input.userId);
+  const length = checkInWindowLength(
+    input.row.startsAt,
+    input.row.endsAt,
+    input.row.timeZone,
+  );
+  const goal = input.row.goalDays ?? length;
+  const progress: HomeCompetitionCheckInProgress = {
+    done: member?.done ?? 0,
+    goal,
+    dayNumber: checkInDayNumber(
+      input.now,
+      input.row.startsAt,
+      input.row.endsAt,
+      input.row.timeZone,
+    ),
+    length,
+    checkedInToday: Boolean(member?.checkedInToday),
+  };
+  const goalHitCount = [...byUser.values()].filter(
+    (item) => goal > 0 && item.done >= goal,
+  ).length;
+  return {
+    ...input.summary,
+    progress,
+    ...(input.state === "ended" || input.state === "cancelled" ? { goalHitCount } : {}),
+  };
+}
+
 function toSummary(input: {
   row: CompetitionRow;
   state: CompetitionState;
@@ -1495,14 +1542,22 @@ export async function listCompetitionsForMember(input: {
       });
       if (ranked.viewerRank != null) viewer.rank = ranked.viewerRank;
     }
-    const summary = toSummary({
+    const summary = await withCheckInListFields({
+      database: getDatabase(),
+      now,
       row,
       state,
-      membersIn: entries.filter(isActiveEntry).length,
-      membersTotal,
-      viewer,
-      createdByDisplayName: row.createdBy ? names.get(row.createdBy) ?? null : null,
-      ownerDisplayName,
+      entries,
+      summary: toSummary({
+        row,
+        state,
+        membersIn: entries.filter(isActiveEntry).length,
+        membersTotal,
+        viewer,
+        createdByDisplayName: row.createdBy ? names.get(row.createdBy) ?? null : null,
+        ownerDisplayName,
+      }),
+      userId: input.userId,
     });
     const approval = asApproval(row.approvalStatus);
     if (approval === "pending" && owner) empty.requests.push(summary);

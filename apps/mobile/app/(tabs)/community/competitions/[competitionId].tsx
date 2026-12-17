@@ -1,3 +1,4 @@
+import type { CheckInWhich } from "@repin/types";
 import {
   competitionCreatorFirstName,
   competitionOwnerFirstName,
@@ -12,6 +13,12 @@ import { useEffect, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
+import {
+  checkInActionErrorMessage,
+  runCompetitionCheckIn,
+  runCompetitionUndoCheckIn,
+} from "../../../../lib/checkin-actions";
+import { checkInActivity, isCheckInChallenge } from "../../../../lib/checkin-state";
 import { communityContextOpensPushed } from "../../../../lib/community-revamp-layout";
 import { readCommunityPostParam } from "../../../../lib/community-selection";
 import {
@@ -47,6 +54,7 @@ import {
 } from "../../../../ui/pushed-header";
 import { colors, spacing, type } from "../../../../ui/theme";
 import { useStripState } from "../../../../ui/vertical-bar-edge";
+import { WorkoutDetailModal } from "../../../../ui/workout-detail-modal";
 
 export default function CompetitionDetailRoute() {
   const router = useRouter();
@@ -75,6 +83,7 @@ export default function CompetitionDetailRoute() {
   const [confirm, setConfirm] = useState<CompetitionsConfirmState>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [removeUser, setRemoveUser] = useState<{ id: string; name: string } | null>(null);
+  const [viewWorkoutId, setViewWorkoutId] = useState<string | null>(null);
   const now = new Date();
   const ownerFirstName = competitionOwnerFirstName(detail?.ownerDisplayName);
   const crewName = "your crew";
@@ -135,6 +144,44 @@ export default function CompetitionDetailRoute() {
     }
   };
 
+  const runCheckIn = async (which: CheckInWhich) => {
+    if (!groupId || !detail) return;
+    setPending(true);
+    try {
+      const next = await runCompetitionCheckIn({
+        competitionId: detail.id,
+        groupId,
+        now,
+        timeZone: detail.timeZone,
+        which,
+      });
+      setDetail(next.detail);
+      setToast(next.toast);
+    } catch (actionError) {
+      setToast(checkInActionErrorMessage(actionError));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const runUndoCheckIn = async (which: CheckInWhich) => {
+    if (!groupId || !detail) return;
+    setPending(true);
+    try {
+      const next = await runCompetitionUndoCheckIn({
+        competitionId: detail.id,
+        groupId,
+        which,
+      });
+      setDetail(next.detail);
+      setToast(next.toast);
+    } catch (actionError) {
+      setToast(checkInActionErrorMessage(actionError));
+    } finally {
+      setPending(false);
+    }
+  };
+
   return (
     <>
       {nativeHeader ? (
@@ -185,7 +232,20 @@ export default function CompetitionDetailRoute() {
                     setPending(false);
                   }
                 }}
-                onCancelCompetition={() => setConfirm({ kind: "cancel", title: detail?.title ?? "" })}
+                onCancelCompetition={() => setConfirm({
+                  kind: "cancel",
+                  title: detail?.title ?? "",
+                  checkIn: Boolean(detail && isCheckInChallenge(detail)),
+                })}
+                onLogCheckIn={() => {
+                  if (!groupId || !detail) return;
+                  const activity = checkInActivity(detail);
+                  const query = activity === "any" ? "" : `?workoutType=${activity}`;
+                  router.push(`/groups/${groupId}/log-workout${query}`);
+                }}
+                onManualCheckIn={(which) => void runCheckIn(which)}
+                onUndoCheckIn={(which) => void runUndoCheckIn(which)}
+                onViewCheckInWorkout={(workoutId) => setViewWorkoutId(workoutId)}
                 onConfirm={() => void runConfirm()}
                 onDecline={() => setConfirm({
                   kind: "decline",
@@ -237,6 +297,12 @@ export default function CompetitionDetailRoute() {
           ) : null}
         </Dialog>
         <CompetitionsToast message={toast ?? ""} onClear={() => setToast(null)} visible={Boolean(toast)} />
+        <WorkoutDetailModal
+          groupId={groupId}
+          onDismiss={() => setViewWorkoutId(null)}
+          sessionId={viewWorkoutId}
+          visible={Boolean(viewWorkoutId)}
+        />
       </View>
     </>
   );

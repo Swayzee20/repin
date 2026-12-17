@@ -40,6 +40,7 @@ import {
 import {
   applyCompetitionFormChange,
   competitionFormNotice,
+  competitionFormPayload,
   competitionFormSubmitDisabled,
   emptyCompetitionForm,
   formatCompetitionDay,
@@ -79,26 +80,29 @@ test("list subtitles cover live, starting, requests, removed, and cancelled", ()
   const list = competitionsListFixture();
   const live = list.live[0];
   assert.ok(live);
-  assert.match(listRowSubtitle(live, now, "live"), /Ends in \d+ days · you’re 3rd/);
+  assert.match(listRowSubtitle(live, now, "live"), /Leaderboard challenge · ends in \d+ days · you’re 3rd/);
   const starting = list.starting[0];
   assert.ok(starting);
-  assert.match(listRowSubtitle(starting, now, "starting"), /Starts Dec 1 · 4 of 6 members in/);
+  assert.match(listRowSubtitle(starting, now, "starting"), /Leaderboard challenge · starts Dec 1 · 4 of 6 in/);
   const request = list.requests[0];
   assert.ok(request);
   assert.equal(request.createdByDisplayName, "Maya L.");
-  assert.equal(listRowSubtitle(request, now, "requests"), "From Maya · starts Dec 1");
+  assert.equal(listRowSubtitle(request, now, "requests"), "Leaderboard challenge · from Maya · starts Dec 1");
   assert.equal(
     listRowSubtitle({ ...request, createdByDisplayName: null }, now, "requests"),
-    "From Member · starts Dec 1",
+    "Leaderboard challenge · from Member · starts Dec 1",
   );
   assert.equal(
     listRowSubtitle({ ...request, createdByDisplayName: "   " }, now, "requests"),
-    "From Member · starts Dec 1",
+    "Leaderboard challenge · from Member · starts Dec 1",
   );
   const member = competitionsMemberListFixture();
-  assert.equal(listRowSubtitle(member.live[0]!, now, "live"), "Your entry was removed");
+  assert.equal(listRowSubtitle(member.live[0]!, now, "live"), "Leaderboard challenge · Your entry was removed");
   assert.equal(listRowSubtitle(member.cancelled[0]!, now, "cancelled"), "Cancelled · Nov 22");
-  assert.equal(listRowSubtitle(member.myRequests[0]!, now, "myRequests"), "Waiting for approval · starts Dec 1");
+  assert.equal(
+    listRowSubtitle(member.myRequests[0]!, now, "myRequests"),
+    "Leaderboard challenge · Waiting for approval · starts Dec 1",
+  );
 });
 
 test("cancelled subtitle uses cancelledAt in the competition zone, not startsAt or UTC", () => {
@@ -288,6 +292,19 @@ test("form limit states disable submit without hiding the form", () => {
     ownerFirstName: "Josue",
     role: "owner",
   }).kind, "cap");
+});
+
+test("check-in create payload always sends autoCredit true", () => {
+  const draft = applyCompetitionFormChange(emptyCompetitionForm(now, zone), { kind: "checkin" }, zone);
+  const payload = competitionFormPayload(draft, zone);
+  assert.equal(payload.kind, "checkin");
+  assert.equal(payload.metric, "checkin_days");
+  assert.equal(payload.autoCredit, true);
+  assert.equal(payload.allowManual, true);
+  assert.equal(payload.goalDays, 20);
+  const loggedOnly = applyCompetitionFormChange(draft, { allowManual: false }, zone);
+  assert.equal(competitionFormPayload(loggedOnly, zone).autoCredit, true);
+  assert.equal(competitionFormPayload(loggedOnly, zone).allowManual, false);
 });
 
 test("form allows a same-day start in the competition zone and labels it Today", () => {

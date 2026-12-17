@@ -1,4 +1,4 @@
-import type { GoalDetectionResult, PrDetectionResult, WorkoutFeedItem, WorkoutType } from "@repin/types";
+import { workoutTypes, type GoalDetectionResult, type PrDetectionResult, type WorkoutFeedItem, type WorkoutType } from "@repin/types";
 import { goalCopy, parseOptionalDurationMinutes } from "@repin/validation";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -66,9 +66,14 @@ export default function LogWorkoutScreen() {
   const router = useRouter();
   const { mode } = useLayoutMode();
   const layoutPreview = __DEV__ && isLayoutPreview();
-  const params = useLocalSearchParams<{ id?: string | string[] }>();
+  const params = useLocalSearchParams<{ id?: string | string[]; workoutType?: string | string[] }>();
   const groupId = Array.isArray(params.id) ? params.id[0] : params.id;
-  const [form, dispatch] = useReducer(logFormReducer, layoutPreview, createLogFormState);
+  const presetType = readWorkoutTypeParam(params.workoutType);
+  const [form, dispatch] = useReducer(
+    logFormReducer,
+    { preview: layoutPreview, workoutType: presetType },
+    createLogFormState,
+  );
   const [prFlow, setPrFlow] = useState<{
     detection: PrDetectionResult;
     goals: GoalDetectionResult | null;
@@ -348,13 +353,19 @@ export default function LogWorkoutScreen() {
   );
 }
 
-function createLogFormState(preview: boolean): LogFormState {
+function readWorkoutTypeParam(value: string | string[] | undefined): WorkoutType | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (!raw) return null;
+  return (workoutTypes as readonly string[]).includes(raw) ? (raw as WorkoutType) : null;
+}
+
+function createLogFormState(input: { preview: boolean; workoutType: WorkoutType | null }): LogFormState {
   const now = new Date();
   const parts = getLocalDateParts(now);
   return {
-    caption: preview ? "Legs felt great today" : "",
-    durationText: preview ? "55" : "",
-    effort: preview ? 4 : null,
+    caption: input.preview ? "Legs felt great today" : "",
+    durationText: input.preview ? "55" : "",
+    effort: input.preview ? 4 : null,
     error: null,
     occurredAt: now.toISOString(),
     photo: null,
@@ -364,7 +375,7 @@ function createLogFormState(preview: boolean): LogFormState {
     submitting: false,
     webDate: parts.date,
     webTime: parts.time,
-    workoutType: preview ? "run" : null,
+    workoutType: input.preview ? "run" : input.workoutType,
   };
 }
 

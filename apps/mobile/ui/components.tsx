@@ -1,4 +1,5 @@
 import { getUserInitials, resolveUserDisplayName, workoutTypeLabels, type CommunityReactionType, type WorkoutFeedItem } from "@repin/types";
+import { checkInHighlightLine } from "@repin/validation";
 import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import type { StyleProp, ViewInstance, ViewProps, ViewStyle } from "react-native";
@@ -389,6 +390,11 @@ export function WorkoutSummaryCard({
           ) : null}
         </View>
         <Text numberOfLines={variant === "compact" ? 1 : 2} style={[styles.workoutTitle, variant === "compact" && styles.compactWorkoutTitle]}>{title}</Text>
+        {workout.checkinCredit ? (
+          <Text style={styles.checkinCredit}>
+            {checkInHighlightLine(workout.checkinCredit.title, workout.checkinCredit.day)}
+          </Text>
+        ) : null}
         {duration || effort ? <Text numberOfLines={1} style={styles.workoutMetadata}>{[duration, effort].filter(Boolean).join("  ·  ")}</Text> : null}
         {resultSummary || workout.prBadges?.length || workout.goalBadges?.length ? (
           <View style={styles.resultRow}>
@@ -729,6 +735,13 @@ const styles = StyleSheet.create({
   postMenu: { position: "absolute", width: menuPopoverWidth },
   workoutTitle: { color: colors.ink, ...type.cardTitle, marginTop: spacing.lg },
   compactWorkoutTitle: { marginTop: spacing.md },
+  checkinCredit: {
+    color: colors.muted,
+    fontFamily: fonts.medium,
+    fontSize: type.micro.fontSize,
+    lineHeight: type.micro.lineHeight,
+    marginTop: spacing.xs,
+  },
   workoutMetadata: { color: colors.muted, fontFamily: fonts.medium, fontSize: type.label.fontSize, lineHeight: type.label.lineHeight, marginTop: spacing.xs },
   resultRow: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, marginTop: spacing.xs },
   workoutResultSummary: { color: colors.inkSoft, fontFamily: fonts.semibold, fontSize: type.bodySmall.fontSize, lineHeight: type.bodySmall.lineHeight },

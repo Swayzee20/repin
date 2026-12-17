@@ -1,5 +1,6 @@
-import type { CompetitionDetail, CompetitionStandingRow } from "@repin/types";
+import type { CheckInWhich, CompetitionDetail, CompetitionStandingRow } from "@repin/types";
 import {
+  challengesCopy,
   competitionsCopy,
   competitionsDetailCopy,
   interpolateCompetitionCopy,
@@ -7,6 +8,12 @@ import {
 } from "@repin/validation";
 import { StyleSheet, Text, View } from "react-native";
 
+import {
+  checkInJoinHelperFor,
+  isCheckInChallenge,
+  showCheckInCrewProgress,
+  showCheckInTodayCard,
+} from "../../lib/checkin-state";
 import {
   competitionDetailKind,
   competitionRuleText,
@@ -20,7 +27,11 @@ import {
 } from "../../lib/competitions-detail-state";
 import { Button, Card, StateCard } from "../components";
 import { StaleBanner } from "../home";
-import { colors, fonts, spacing, type } from "../theme";
+import { checkInType, colors, fonts, spacing, type } from "../theme";
+import { CheckInCrewProgress } from "./checkin-crew-progress";
+import { CheckInSummaryCard } from "./checkin-summary";
+import { CheckInTodayCard } from "./checkin-today-card";
+import { CheckInYourDays } from "./checkin-your-days";
 import { CompetitionsConfirm, type CompetitionsConfirmState } from "./confirms";
 import { CompetitionsHelper, CompetitionsNotice } from "./notice";
 import { ReviewCard } from "./review";
@@ -42,8 +53,12 @@ export function CompetitionDetailView({
   onEdit,
   onJoin,
   onLeave,
+  onLogCheckIn,
+  onManualCheckIn,
   onRemove,
   onRetry,
+  onUndoCheckIn,
+  onViewCheckInWorkout,
   onWithdraw,
   ownerFirstName,
   pending = false,
@@ -64,8 +79,12 @@ export function CompetitionDetailView({
   onEdit: () => void;
   onJoin: () => void;
   onLeave: () => void;
+  onLogCheckIn?: () => void;
+  onManualCheckIn?: (which: CheckInWhich) => void;
   onRemove: (row: CompetitionStandingRow) => void;
   onRetry: () => void;
+  onUndoCheckIn?: (which: CheckInWhich) => void;
+  onViewCheckInWorkout?: (workoutId: string) => void;
   onWithdraw: () => void;
   ownerFirstName: string;
   pending?: boolean;
@@ -130,33 +149,62 @@ export function CompetitionDetailView({
         />
       ) : (
         <>
-          {kind === "cancelled" ? <CompetitionsNotice body={competitionsDetailCopy["ADD-13"]} /> : null}
+          {kind === "cancelled" ? (
+            <CompetitionsNotice
+              body={isCheckInChallenge(detail) ? challengesCopy["CI-80"] : competitionsDetailCopy["ADD-13"]}
+            />
+          ) : null}
           {kind === "removed" ? <CompetitionsNotice body={competitionsDetailCopy["ADD-18"]} /> : null}
           {kind === "joining_closed" ? <CompetitionsNotice body={competitionsDetailCopy["DET-18"]} /> : null}
-          {showWinnerCard(kind, detail.winners) ? (
+          {isCheckInChallenge(detail) && kind === "frozen" ? <CheckInSummaryCard detail={detail} /> : null}
+          {showWinnerCard(kind, detail.winners) && !isCheckInChallenge(detail) ? (
             <WinnerCard valueLabel={winnerValue} winners={detail.winners} />
           ) : null}
-          {showAllZeroNotice(kind, detail.winners, detail.standings) ? (
+          {showAllZeroNotice(kind, detail.winners, detail.standings) && !isCheckInChallenge(detail) ? (
             <CompetitionsNotice body={competitionsDetailCopy["WIN-04"]} />
           ) : null}
           <Card
-            accessibilityLabel={`${detail.title}, ${rule}, ${headerStatusLine(detail, now)}`}
+            accessibilityLabel={
+              kind === "cancelled" && isCheckInChallenge(detail)
+                ? interpolateCompetitionCopy(challengesCopy["VO-21-CI"], { title: detail.title })
+                : `${detail.title}, ${rule}, ${headerStatusLine(detail, now)}`
+            }
             accessibilityRole="summary"
             style={styles.header}
           >
             <Text numberOfLines={1} style={styles.title}>{detail.title}</Text>
-            <Text style={styles.rule}>
+            <Text style={[styles.rule, isCheckInChallenge(detail) ? styles.checkInRule : styles.leaderboardRule]}>
               {showZone
                 ? interpolateCompetitionCopy(competitionsDetailCopy["DET-03"], { rule, zone })
                 : rule}
             </Text>
             <Text style={styles.status}>{headerStatusLine(detail, now)}</Text>
           </Card>
-          {kind === "cancelled" ? <CompetitionsHelper>{competitionsDetailCopy["ADD-15"]}</CompetitionsHelper> : null}
+          {kind === "cancelled" && !isCheckInChallenge(detail) ? (
+            <CompetitionsHelper>{competitionsDetailCopy["ADD-15"]}</CompetitionsHelper>
+          ) : null}
           {kind === "removed" ? <CompetitionsHelper>{competitionsDetailCopy["ADD-19"]}</CompetitionsHelper> : null}
-          {kind === "joining_closed" ? <CompetitionsHelper>{competitionsDetailCopy["DET-19"]}</CompetitionsHelper> : null}
-          {kind === "starting_joined" ? <CompetitionsHelper>{competitionsDetailCopy["DET-21"]}</CompetitionsHelper> : null}
-          {kind === "grace" ? <CompetitionsHelper>{competitionsDetailCopy["DET-07b"]}</CompetitionsHelper> : null}
+          {kind === "joining_closed" && !isCheckInChallenge(detail) ? (
+            <CompetitionsHelper>{competitionsDetailCopy["DET-19"]}</CompetitionsHelper>
+          ) : null}
+          {kind === "starting_joined" && !isCheckInChallenge(detail) ? (
+            <CompetitionsHelper>{competitionsDetailCopy["DET-21"]}</CompetitionsHelper>
+          ) : null}
+          {kind === "grace" && !isCheckInChallenge(detail) ? (
+            <CompetitionsHelper>{competitionsDetailCopy["DET-07b"]}</CompetitionsHelper>
+          ) : null}
+          {isCheckInChallenge(detail) && showCheckInTodayCard(kind) ? (
+            <CheckInTodayCard
+              detail={detail}
+              grace={kind === "grace"}
+              now={now}
+              onCheckIn={(which) => onManualCheckIn?.(which)}
+              onLog={() => onLogCheckIn?.()}
+              onUndo={(which) => onUndoCheckIn?.(which)}
+              onViewWorkout={onViewCheckInWorkout}
+              pending={pending}
+            />
+          ) : null}
           {kind === "not_joined" || kind === "starting_not_joined" ? (
             <>
               <Button
@@ -167,17 +215,25 @@ export function CompetitionDetailView({
               >
                 {competitionsDetailCopy["DET-12"]}
               </Button>
-              <CompetitionsHelper>{joinHelperCopy(crewName)}</CompetitionsHelper>
+              <CompetitionsHelper>
+                {isCheckInChallenge(detail) ? checkInJoinHelperFor(detail) : joinHelperCopy(crewName)}
+              </CompetitionsHelper>
             </>
           ) : null}
-          {showCompetitionStandings(kind) ? (
+          {isCheckInChallenge(detail) && showCheckInCrewProgress(kind) ? (
+            <CheckInCrewProgress detail={detail} finished={kind === "frozen"} now={now} />
+          ) : null}
+          {isCheckInChallenge(detail) && detail.viewer.joined && !detail.viewer.removed ? (
+            <CheckInYourDays detail={detail} finished={kind === "frozen"} now={now} />
+          ) : null}
+          {showCompetitionStandings(kind) && !isCheckInChallenge(detail) ? (
             <StandingsCard
               detail={detail}
               kind={kind}
               onRemove={detail.viewer.canRemove ? onRemove : undefined}
             />
           ) : null}
-          {detail.viewer.canLeave ? (
+          {detail.viewer.canLeave && kind !== "frozen" ? (
             <Button
               accessibilityLabel={competitionsDetailCopy["VO-09"]}
               disabled={pending}
@@ -190,7 +246,11 @@ export function CompetitionDetailView({
           ) : null}
           {detail.viewer.canCancel ? (
             <Button
-              accessibilityLabel={competitionsDetailCopy["VO-15"]}
+              accessibilityLabel={
+                isCheckInChallenge(detail)
+                  ? interpolateCompetitionCopy(challengesCopy["VO-18-CI"], { title: detail.title })
+                  : competitionsDetailCopy["VO-15"]
+              }
               disabled={pending}
               labelColor={colors.brandPressed}
               onPress={onCancelCompetition}
@@ -224,9 +284,7 @@ const styles = StyleSheet.create({
   header: { gap: spacing.xs },
   title: {
     color: colors.ink,
-    fontFamily: fonts.display,
-    fontSize: type.body.fontSize,
-    lineHeight: type.body.lineHeight,
+    ...checkInType.cardTitle,
   },
   rule: {
     color: colors.muted,
@@ -234,6 +292,8 @@ const styles = StyleSheet.create({
     fontSize: type.micro.fontSize,
     lineHeight: type.micro.lineHeight,
   },
+  checkInRule: { ...checkInType.headerRule, color: colors.muted },
+  leaderboardRule: { ...checkInType.leaderboardRule, color: colors.muted },
   status: { color: colors.ink, ...type.bodySmall, fontFamily: fonts.semibold },
   skel: {
     backgroundColor: colors.surfaceMuted,

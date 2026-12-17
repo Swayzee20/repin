@@ -2,10 +2,11 @@ import { StyleSheet, Text, View } from "react-native";
 
 import {
   cancelConfirmBody,
+  challengesCopy,
   competitionsDetailCopy,
   declineConfirmBody,
+  interpolateCompetitionCopy,
   leaveConfirmBody,
-  removeConfirmBody,
 } from "@repin/validation";
 
 import { Button } from "../components";
@@ -16,7 +17,7 @@ export type CompetitionsConfirmState =
   | { kind: "leave"; title: string }
   | { kind: "decline"; name: string }
   | { kind: "withdraw" }
-  | { kind: "cancel"; title: string }
+  | { kind: "cancel"; title: string; checkIn?: boolean }
   | { kind: "remove"; name: string; title: string }
   | null;
 
@@ -90,14 +91,19 @@ function confirmCopy(state: CompetitionsConfirmState) {
   if (state.kind === "cancel") {
     return {
       title: competitionsDetailCopy["ADD-03"],
-      body: cancelConfirmBody(state.title),
+      body: state.checkIn
+        ? interpolateCompetitionCopy(challengesCopy["ADD-04-CI"], { title: state.title })
+        : cancelConfirmBody(state.title),
       dismissLabel: competitionsDetailCopy["ADD-05"],
       confirmLabel: competitionsDetailCopy["ADD-06"],
     };
   }
   return {
     title: competitionsDetailCopy["ADD-07"],
-    body: removeConfirmBody(state.name, state.title),
+    body: interpolateCompetitionCopy(challengesCopy["CI-81"], {
+      name: state.name,
+      title: state.title,
+    }),
     dismissLabel: competitionsDetailCopy["ADD-09"],
     confirmLabel: competitionsDetailCopy["ADD-10"],
   };
