@@ -1,6 +1,8 @@
 import { Stack } from "expo-router";
+import { useEffect } from "react";
 import { Platform } from "react-native";
 
+import { launchTrace } from "../lib/launch-trace";
 import { useAuthSession } from "../lib/use-auth-session";
 import { useMainTabs } from "./main-tabs-context";
 import { RoundIconButton } from "./primitives";
@@ -21,6 +23,16 @@ export default function TabRootStack({
     hasSession: Boolean(session),
     platform: Platform.OS,
   });
+
+  useEffect(() => {
+    launchTrace.recordMount("TabRootStack");
+  }, []);
+
+  useEffect(() => {
+    launchTrace.recordStrip(strip.status, strip.edge);
+    launchTrace.recordChrome(chrome.headerShown, chrome.control);
+    launchTrace.recordGroup(Boolean(selectedGroupId));
+  }, [chrome.control, chrome.headerShown, selectedGroupId, strip.edge, strip.status]);
 
   return (
     <Stack

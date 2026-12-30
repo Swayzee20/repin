@@ -1,6 +1,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { useEffect, useRef, useState } from "react";
 
+import { launchTrace } from "./launch-trace";
 import { setMobileSentryUser } from "./sentry";
 import { clearWorkoutDetailCaches } from "./workout-detail-cache";
 import { supabase } from "./supabase";
@@ -11,13 +12,17 @@ export function useAuthSession() {
   const userId = useRef<string | null>(null);
 
   useEffect(() => {
+    launchTrace.recordMount("useAuthSession", false);
     if (!supabase) {
       setMobileSentryUser(null);
       return;
     }
     let active = true;
     const timeout = setTimeout(() => {
-      if (active) setReady(true);
+      if (active) {
+        launchTrace.recordAuthEvent("GET_SESSION_TIMEOUT", false);
+        setReady(true);
+      }
     }, 4_000);
     void supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
@@ -25,10 +30,15 @@ export function useAuthSession() {
       setMobileSentryUser(userId.current);
       setSession(data.session);
       setReady(true);
+      launchTrace.recordAuthEvent("GET_SESSION", Boolean(data.session));
     }).catch(() => {
-      if (active) setReady(true);
+      if (active) {
+        launchTrace.recordAuthEvent("GET_SESSION_ERROR", false);
+        setReady(true);
+      }
     }).finally(() => clearTimeout(timeout));
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      launchTrace.recordAuthEvent(event, Boolean(nextSession));
       const nextUserId = nextSession?.user.id ?? null;
       if (userId.current && userId.current !== nextUserId) {
         clearWorkoutDetailCaches();

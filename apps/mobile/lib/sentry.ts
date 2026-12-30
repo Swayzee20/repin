@@ -108,6 +108,28 @@ export function captureMobileException(error: unknown) {
   }
 }
 
+export function captureLaunchTrace(snapshot: {
+  held: boolean;
+  holdReason: string | null;
+  routes: string[];
+  authEvents: string[];
+  mounts: Record<string, number>;
+  pulses: Record<string, number>;
+  layoutMode: string | null;
+  width: number | null;
+  lastApi: { path: string; status: number }[];
+}) {
+  if (!mobileSentry.enabled || !initialized) return;
+  try {
+    Sentry.captureMessage("repin launch-trace", {
+      level: snapshot.held ? "warning" : "info",
+      extra: { launchTrace: snapshot },
+    });
+  } catch {
+    // Tracing must not affect launch.
+  }
+}
+
 export function sendSentryTestError(): "sent" | "disabled" {
   if (!mobileSentry.enabled || !initialized) return "disabled";
   const error = new Error("repin sentry test");

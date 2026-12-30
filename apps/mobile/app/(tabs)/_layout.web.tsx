@@ -1,13 +1,19 @@
 import { Tabs } from "expo-router";
+import { useEffect } from "react";
 import { StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { launchTrace } from "../../lib/launch-trace";
 import { Icon } from "../../ui/icons";
 import { MainTabsGate } from "../../ui/main-tabs-gate";
 import { webTabIconName } from "../../ui/tab-root-header";
 import { colors, size, spacing, type } from "../../ui/theme";
 
 export default function MainTabsLayout() {
+  useEffect(() => {
+    launchTrace.recordMount("TabsLayout");
+  }, []);
+
   return (
     <MainTabsGate>
       <WebTabs />
