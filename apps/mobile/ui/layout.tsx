@@ -20,6 +20,7 @@ import {
   type ActiveDivision,
   type LayoutSnapshot,
 } from "./layout-math";
+import { ingestAppLayoutSample } from "./layout-stability";
 import {
   AnchorRegistryProvider,
   PaneScope,
@@ -43,11 +44,11 @@ export function useLayoutMode(): LayoutSnapshot {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const division = useActiveDivision();
-  return resolveLayout({
+  return ingestAppLayoutSample(resolveLayout({
     division,
     insets: { left: insets.left, right: insets.right },
     width,
-  });
+  }));
 }
 
 export function useCenteredCardFrame(cardInset?: number, bottomInset?: number) {

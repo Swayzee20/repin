@@ -5,7 +5,7 @@ import { test } from "node:test";
 /* eslint-disable @typescript-eslint/no-floating-promises */
 
 import type { ReservedRegion } from "./reserved-regions-availability";
-import { createReservedRegionApplier } from "./reserved-region-updates";
+import { createReservedRegionApplier, reservedRegionsEqual } from "./reserved-region-updates";
 
 const first: ReservedRegion = {
   frame: { height: 669, width: 24, x: 400, y: 0 },
@@ -52,6 +52,16 @@ test("region updates apply on a later turn and coalesce to the latest snapshot",
   assert.ok(secondFrame);
   secondFrame();
   assert.deepEqual(applied[1], [first]);
+});
+
+test("sub-pixel fold jitter does not count as a new reserved-region snapshot", () => {
+  const jittered: ReservedRegion = {
+    frame: { height: 669.3, width: 24.2, x: 400.4, y: 0.1 },
+    kind: "division",
+    occludesContent: false,
+  };
+  assert.equal(reservedRegionsEqual([first], [jittered]), true);
+  assert.equal(reservedRegionsEqual([first], [second]), false);
 });
 
 test("the native patch emits regions asynchronously and never flushSyncs", () => {

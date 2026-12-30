@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { FONT_GATE_MS, shouldRevealApp } from "./splash-policy";
+import {
+  FONT_GATE_MS,
+  latchAppRevealed,
+  resetAppRevealLatchForTests,
+  shouldRevealApp,
+} from "./splash-policy";
 
 /* eslint-disable @typescript-eslint/no-floating-promises */
 
@@ -12,6 +17,15 @@ test("the splash gate opens on loaded fonts, a font error, or the safety timeout
   assert.equal(shouldRevealApp({ fontsLoaded: true, fontError: null, timedOut: false }), true);
   assert.equal(shouldRevealApp({ fontsLoaded: false, fontError: new Error("missing ttf"), timedOut: false }), true);
   assert.equal(shouldRevealApp({ fontsLoaded: false, fontError: null, timedOut: true }), true);
+});
+
+test("the font gate stays open after the first reveal even if hooks reset", () => {
+  resetAppRevealLatchForTests();
+  assert.equal(latchAppRevealed(false), false);
+  assert.equal(latchAppRevealed(true), true);
+  assert.equal(latchAppRevealed(false), true);
+  resetAppRevealLatchForTests();
+  assert.equal(latchAppRevealed(false), false);
 });
 
 test("root layout arms the splash gate before Barlow imports and hides on every exit", () => {
