@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { useMemo } from "react";
 import { Platform } from "react-native";
 
 import { useAuthSession } from "../lib/use-auth-session";
@@ -21,19 +22,18 @@ export default function TabRootStack({
     hasSession: Boolean(session),
     platform: Platform.OS,
   });
+  const screenOptions = useMemo(() => ({
+    contentStyle: { backgroundColor: colors.background },
+    headerBackVisible: false,
+    headerShadowVisible: false,
+    headerShown: chrome.headerShown,
+    headerStyle: { backgroundColor: colors.background },
+    headerTintColor: colors.brand,
+    title: "",
+  }), [chrome.headerShown]);
 
   return (
-    <Stack
-      screenOptions={{
-        contentStyle: { backgroundColor: colors.background },
-        headerBackVisible: false,
-        headerShadowVisible: false,
-        headerShown: chrome.headerShown,
-        headerStyle: { backgroundColor: colors.background },
-        headerTintColor: colors.brand,
-        title: "",
-      }}
-    >
+    <Stack screenOptions={screenOptions}>
       <Stack.Screen
         name="index"
         options={{

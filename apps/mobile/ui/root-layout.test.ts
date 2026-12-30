@@ -40,6 +40,8 @@ test("the error boundary wraps the font gate and hides splash when a render thro
   assert.match(layout, /<RootErrorBoundary>[\s\S]*<FontGate>/);
   assert.match(fontGate, /useFonts\(brandFonts\)/);
   assert.match(fontGate, /shouldRevealApp/);
+  assert.match(fontGate, /latchAppRevealed/);
+  assert.match(fontGate, /noteRootLayoutMount/);
   assert.match(fontGate, /hideSplash\(\)/);
   assert.match(fontGate, /if \(!showApp\) return null;/);
   assert.match(boundary, /hideSplash\(\)/);

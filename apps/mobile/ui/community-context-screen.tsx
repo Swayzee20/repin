@@ -3,7 +3,7 @@ import type {
   CommunityHighlights,
 } from "@repin/types";
 import { communityRevampCopy, type CrewWeekQuery } from "@repin/validation";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { Platform, StyleSheet, Text, View } from "react-native";
@@ -17,6 +17,7 @@ import {
   communityContextOpensPushed,
   type CommunityContextPane,
 } from "../lib/community-revamp-layout";
+import { appRedirectGuard } from "../lib/redirect-guard";
 import { supabase } from "../lib/supabase";
 import { communityDeviceTimeZone } from "../lib/community-feed-days";
 import { RoundIconButton } from "./primitives";
@@ -38,6 +39,7 @@ export function CommunityContextScreen({
   pane: CommunityContextPane;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { mode } = useLayoutMode();
   const insets = useSafeAreaInsets();
   const strip = useStripState();
@@ -62,8 +64,9 @@ export function CommunityContextScreen({
 
   useEffect(() => {
     if (communityContextOpensPushed(mode)) return;
+    if (appRedirectGuard.allow(pathname, "/community") !== "go") return;
     router.replace({ pathname: "/community", params: { pane } });
-  }, [mode, pane, router]);
+  }, [mode, pane, pathname, router]);
 
   if (!communityContextOpensPushed(mode)) return null;
 

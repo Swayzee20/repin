@@ -23,6 +23,13 @@ export function createReservedRegionApplier() {
   };
 }
 
+/** Ignore sub-pixel fold-sensor chatter that would otherwise re-render the root stack. */
+const FRAME_EPSILON = 0.5;
+
+function near(left: number, right: number) {
+  return Math.abs(left - right) <= FRAME_EPSILON;
+}
+
 export function reservedRegionsEqual(
   left: readonly ReservedRegion[],
   right: readonly ReservedRegion[],
@@ -34,10 +41,10 @@ export function reservedRegionsEqual(
     const next = right[index];
     if (!current || !next || current.kind !== next.kind) return false;
     if (
-      current.frame.x !== next.frame.x ||
-      current.frame.y !== next.frame.y ||
-      current.frame.width !== next.frame.width ||
-      current.frame.height !== next.frame.height
+      !near(current.frame.x, next.frame.x)
+      || !near(current.frame.y, next.frame.y)
+      || !near(current.frame.width, next.frame.width)
+      || !near(current.frame.height, next.frame.height)
     ) {
       return false;
     }

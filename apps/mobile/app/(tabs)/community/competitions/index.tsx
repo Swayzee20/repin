@@ -1,5 +1,5 @@
 import { competitionsCopy } from "@repin/validation";
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useFocusEffect, useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -8,6 +8,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { communityContextOpensPushed } from "../../../../lib/community-revamp-layout";
 import { readCommunityPostParam } from "../../../../lib/community-selection";
 import { consumeCompetitionsFlash } from "../../../../lib/competitions-flash";
+import { appRedirectGuard } from "../../../../lib/redirect-guard";
 import { listViewerRole, ownerDisplayNameFromList } from "../../../../lib/competitions-detail-state";
 import {
   competitionsCommunityParams,
@@ -32,6 +33,7 @@ import { useStripState } from "../../../../ui/vertical-bar-edge";
 
 export default function CompetitionsListRoute() {
   const router = useRouter();
+  const pathname = usePathname();
   const { mode } = useLayoutMode();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
@@ -61,6 +63,7 @@ export default function CompetitionsListRoute() {
 
   useEffect(() => {
     if (communityContextOpensPushed(mode)) return;
+    if (appRedirectGuard.allow(pathname, "/community") !== "go") return;
     router.replace({
       pathname: "/community",
       params: competitionsCommunityParams({
@@ -68,7 +71,7 @@ export default function CompetitionsListRoute() {
         section,
       }),
     });
-  }, [groupId, mode, router, section]);
+  }, [groupId, mode, pathname, router, section]);
 
   if (!communityContextOpensPushed(mode)) return null;
 

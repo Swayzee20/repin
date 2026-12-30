@@ -7,7 +7,7 @@ import {
   firstNameForToast,
   leaveToast,
 } from "@repin/validation";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useEffect, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -20,6 +20,7 @@ import {
 } from "../../../../lib/checkin-actions";
 import { checkInActivity, isCheckInChallenge } from "../../../../lib/checkin-state";
 import { communityContextOpensPushed } from "../../../../lib/community-revamp-layout";
+import { appRedirectGuard } from "../../../../lib/redirect-guard";
 import { readCommunityPostParam } from "../../../../lib/community-selection";
 import {
   approveCompetition,
@@ -58,6 +59,7 @@ import { WorkoutDetailModal } from "../../../../ui/workout-detail-modal";
 
 export default function CompetitionDetailRoute() {
   const router = useRouter();
+  const pathname = usePathname();
   const { mode } = useLayoutMode();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
@@ -91,6 +93,7 @@ export default function CompetitionDetailRoute() {
 
   useEffect(() => {
     if (communityContextOpensPushed(mode)) return;
+    if (appRedirectGuard.allow(pathname, "/community") !== "go") return;
     router.replace({
       pathname: "/community",
       params: competitionsCommunityParams({
@@ -98,7 +101,7 @@ export default function CompetitionDetailRoute() {
         groupId: groupId ?? "",
       }),
     });
-  }, [competitionId, groupId, mode, router]);
+  }, [competitionId, groupId, mode, pathname, router]);
 
   if (!communityContextOpensPushed(mode)) return null;
 

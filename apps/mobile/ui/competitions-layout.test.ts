@@ -179,6 +179,7 @@ test("competitions routes, pane model, and modal stay on the approved names", ()
   const competitionsLayout = source("../app/(tabs)/community/competitions/_layout.tsx");
   assert.match(competitionsLayout, /name="index"/);
   assert.match(competitionsLayout, /name="\[competitionId\]"/);
+  assert.match(competitionsLayout, /headerShown: false/);
   const communityDir = new URL("../app/(tabs)/community/", import.meta.url);
   const communityFiles = readdirSync(communityDir);
   assert.equal(communityFiles.includes("highlights.tsx"), true);

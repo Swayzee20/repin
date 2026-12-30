@@ -17,14 +17,14 @@ import {
   homeShowsCompetitionRequests,
   selectHomeGoals,
 } from "@repin/validation";
-import type { Session } from "@supabase/supabase-js";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useVerticalBarEdge } from "../../../ui/vertical-bar-edge";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { supabase } from "../../../lib/supabase";
+import { shouldClearUserScopedData } from "../../../lib/auth-session-store";
+import { useAuthSession } from "../../../lib/use-auth-session";
 import {
   readLastKnownLayout,
   writeLastKnownLayout,
@@ -88,8 +88,7 @@ export default function HomeScreen() {
   const params = useLocalSearchParams<{ redirect?: string | string[] }>();
   const layoutPreview = __DEV__ && isLayoutPreview();
   const inviteRedirect = normalizeInviteRedirect(params.redirect);
-  const [session, setSession] = useState<Session | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const { ready, session } = useAuthSession();
   const [homeData, setHomeData] = useState<HomeData | null>(null);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [homeLoading, setHomeLoading] = useState(false);
@@ -102,31 +101,33 @@ export default function HomeScreen() {
   const lastSuccessfulLoad = useRef<FreshnessRecord | null>(null);
   const inFlightRequests = useRef(new Map<string, Promise<void>>());
   const latestRequestKey = useRef<string | null>(null);
+  const authUserId = session?.user.id ?? null;
+  const previousAuthUserId = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!supabase) { setAuthLoading(false); return; }
-    void supabase.auth.getSession().then(async ({ data }) => {
-      setSession(data.session);
-      if (data.session) {
-        const cached = await readLastKnownLayout(data.session.user.id);
-        if (cached) setLayoutCache(cached);
-      } else {
-        setLayoutCache(null);
-      }
-      setAuthLoading(false);
-      if (data.session && inviteRedirect) router.replace(inviteRedirect);
-    });
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession); setAuthLoading(false); setHomeData(null); setSelectedGroupId(null);
+    const previous = previousAuthUserId.current;
+    previousAuthUserId.current = authUserId;
+    const event = authUserId ? "SIGNED_IN" : "SIGNED_OUT";
+    if (shouldClearUserScopedData(event, previous, authUserId)) {
+      setHomeData(null);
+      setSelectedGroupId(null);
       homeDataRef.current = null;
       lastSuccessfulLoad.current = null;
       setStaleAt(null);
-      if (!nextSession) setLayoutCache(null);
-      else void readLastKnownLayout(nextSession.user.id).then((cached) => setLayoutCache(cached));
-      if (nextSession && inviteRedirect) router.replace(inviteRedirect);
+    }
+    if (!authUserId) {
+      setLayoutCache(null);
+      return;
+    }
+    void readLastKnownLayout(authUserId).then((cached) => {
+      if (previousAuthUserId.current === authUserId) setLayoutCache(cached);
     });
-    return () => subscription.subscription.unsubscribe();
-  }, [inviteRedirect, router]);
+  }, [authUserId]);
+
+  useEffect(() => {
+    if (!authUserId || !inviteRedirect) return;
+    router.replace(inviteRedirect);
+  }, [authUserId, inviteRedirect, router]);
 
   const loadHome = useCallback(async () => {
     if (!session || inviteRedirect) return;
@@ -283,7 +284,7 @@ export default function HomeScreen() {
       ?? (typeof session?.user.user_metadata?.display_name === "string" ? session.user.user_metadata.display_name : ""),
   );
 
-  if (!layoutPreview && authLoading && !session) return <Shell><LoadingState message="Checking your account…" /></Shell>;
+  if (!layoutPreview && !ready && !session) return <Shell><LoadingState message="Checking your account…" /></Shell>;
   if (!layoutPreview && !session) return null;
 
   const firstLoad = !dashboardData;

@@ -18,6 +18,7 @@ export class RootErrorBoundary extends Component<{ children: ReactNode }, Bounda
 
   componentDidCatch(error: Error) {
     hideSplash();
+    console.error("[repin-shell] root-error", error);
     captureMobileException(error);
   }
 
