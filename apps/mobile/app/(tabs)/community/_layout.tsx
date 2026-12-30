@@ -1,5 +1,1 @@
-import TabRootStack from "../../../ui/tab-root-stack";
-
-export default function CommunityLayout() {
-  return <TabRootStack includeCommunityPushedScreens />;
-}
+export { default } from "../../../ui/tab-root-stack";
