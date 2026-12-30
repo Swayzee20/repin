@@ -390,7 +390,7 @@ export function WorkoutSummaryCard({
           ) : null}
         </View>
         <Text numberOfLines={variant === "compact" ? 1 : 2} style={[styles.workoutTitle, variant === "compact" && styles.compactWorkoutTitle]}>{title}</Text>
-        {workout.checkinCredit ? (
+        {typeof workout.checkinCredit?.title === "string" && Number.isFinite(workout.checkinCredit.day) ? (
           <Text style={styles.checkinCredit}>
             {checkInHighlightLine(workout.checkinCredit.title, workout.checkinCredit.day)}
           </Text>

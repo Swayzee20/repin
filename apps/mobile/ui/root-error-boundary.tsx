@@ -2,6 +2,7 @@ import { Component, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { captureMobileException } from "../lib/sentry";
+import { hideSplash } from "../lib/splash-gate";
 import { colors, spacing } from "./theme";
 import { StateCard } from "./components";
 
@@ -16,6 +17,7 @@ export class RootErrorBoundary extends Component<{ children: ReactNode }, Bounda
   }
 
   componentDidCatch(error: Error) {
+    hideSplash();
     captureMobileException(error);
   }
 

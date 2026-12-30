@@ -36,4 +36,5 @@ test("challenge copy ids never say group and join helper says post to this crew"
   assert.equal(checkInActivityWording.any.tonal, "I moved, check in");
   assert.equal(challengesCopy["CI-51"], "{k} of {m} hit the goal");
   assert.equal(checkInHighlightLine("Checked in challenge title that is way too long", 3).includes("…"), true);
+  assert.equal(checkInHighlightLine(undefined as unknown as string, Number.NaN), "Checked in to  · day 1");
 });

@@ -146,6 +146,17 @@ test("list and home check-in subtitles use CI-60 / CI-76 / CI-78", () => {
     comingUpCheckInSubtitle({ ...progress, checkedInToday: true }),
     "Day 21 of 30 · checked in",
   );
+  const missingProgress = checkInListSubtitle({ ...live, progress: undefined }, now, "live");
+  assert.equal(missingProgress.includes("NaN"), false);
+  assert.match(missingProgress, /Check-in challenge · day \d+ of \d+ · you: 0 of 20 days/);
+  assert.equal(
+    checkInListSubtitle({ ...live, state: "ended", goalHitCount: undefined, membersIn: 5 }, now, "ended"),
+    "Check-in challenge · 0 of 5 hit the goal",
+  );
+  assert.equal(
+    comingUpCheckInSubtitle({ done: 0, goal: 0, dayNumber: Number.NaN, length: Number.NaN, checkedInToday: false }),
+    "Day 1 of 1 · check in today",
+  );
 });
 
 test("join helper and highlights line match FINAL copy", () => {
