@@ -17,6 +17,10 @@ export function MainTabsGate({ children }: { children: ReactNode }) {
     launchTrace.recordMount("MainTabsGate");
   }, []);
 
+  useEffect(() => {
+    launchTrace.recordPulse(!ready ? "gate-wait" : session ? "gate-session" : "gate-signed-out");
+  }, [ready, session]);
+
   const layoutPreview = __DEV__ && isLayoutPreview();
   if (!ready && !layoutPreview) return <View style={styles.fill} />;
   if (launchTrace.snapshot().held) return <View style={styles.fill} />;

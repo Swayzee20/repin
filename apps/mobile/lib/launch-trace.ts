@@ -17,8 +17,13 @@ export type LaunchTraceSnapshot = {
   mounts: Record<string, number>;
   pulses: Record<string, number>;
   layoutMode: string | null;
+  layoutHistory: string[];
   width: number | null;
   lastApi: LaunchApiSample[];
+  strip: string | null;
+  chrome: string | null;
+  insets: string | null;
+  group: string | null;
 };
 
 type Timed = { t: number; key: string };
@@ -34,6 +39,10 @@ export function sanitizeApiPath(raw: string): string {
   }
 }
 
+export function sanitizeRoute(raw: string): string {
+  return ((raw.split("?")[0] ?? raw).replace(UUID, ":id") || "/");
+}
+
 export function createLaunchTrace(now: () => number = () => Date.now()) {
   let held = false;
   let holdReason: string | null = null;
@@ -46,7 +55,12 @@ export function createLaunchTrace(now: () => number = () => Date.now()) {
   const mountTimes: Timed[] = [];
   const pulseTimes: Timed[] = [];
   let layoutMode: string | null = null;
+  const layoutHistory: string[] = [];
   let width: number | null = null;
+  let strip: string | null = null;
+  let chrome: string | null = null;
+  let insets: string | null = null;
+  let group: string | null = null;
   const listeners = new Set<() => void>();
 
   function emit() {
@@ -74,8 +88,13 @@ export function createLaunchTrace(now: () => number = () => Date.now()) {
       mounts: { ...mounts },
       pulses: { ...pulses },
       layoutMode,
+      layoutHistory: [...layoutHistory],
       width,
       lastApi: lastApi.map((sample) => ({ ...sample })),
+      strip,
+      chrome,
+      insets,
+      group,
     };
   }
 
@@ -89,7 +108,7 @@ export function createLaunchTrace(now: () => number = () => Date.now()) {
     },
     recordRoute(path: string) {
       const t = now();
-      const next = path || "/";
+      const next = sanitizeRoute(path || "/");
       if (routes[routes.length - 1] !== next) {
         routes.push(next);
         if (routes.length > 24) routes.shift();
@@ -126,8 +145,38 @@ export function createLaunchTrace(now: () => number = () => Date.now()) {
       emit();
     },
     recordLayout(mode: string, nextWidth: number) {
+      const rounded = Math.round(nextWidth);
       layoutMode = mode;
-      width = Math.round(nextWidth);
+      width = rounded;
+      const entry = `${mode}@${rounded}`;
+      if (layoutHistory[layoutHistory.length - 1] !== entry) {
+        layoutHistory.push(entry);
+        if (layoutHistory.length > 12) layoutHistory.shift();
+      }
+      emit();
+    },
+    recordStrip(status: string, edge: string | null) {
+      const next = `${status}:${edge ?? "none"}`;
+      if (strip === next) return;
+      strip = next;
+      emit();
+    },
+    recordChrome(headerShown: boolean, control: string) {
+      const next = `header=${headerShown ? "on" : "off"} control=${control}`;
+      if (chrome === next) return;
+      chrome = next;
+      emit();
+    },
+    recordInsets(next: { bottom: number; left: number; regions: number; right: number; top: number }) {
+      const label = `t${Math.round(next.top)} r${Math.round(next.right)} b${Math.round(next.bottom)} l${Math.round(next.left)} regions=${next.regions}`;
+      if (insets === label) return;
+      insets = label;
+      emit();
+    },
+    recordGroup(selected: boolean) {
+      const next = selected ? "set" : "cleared";
+      if (group === next) return;
+      group = next;
       emit();
     },
     recordApi(path: string, status: number) {
@@ -148,13 +197,22 @@ export function createLaunchTrace(now: () => number = () => Date.now()) {
       const mountText = Object.entries(snap.mounts)
         .map(([name, count]) => `${name}=${count}`)
         .join(" ");
+      const pulseText = Object.entries(snap.pulses)
+        .map(([name, count]) => `${name}=${count}`)
+        .join(" ");
       const apiText = snap.lastApi.map((sample) => `${sample.status} ${sample.path}`).join(" | ");
       return [
         `held=${snap.held}${snap.holdReason ? ` ${snap.holdReason}` : ""}`,
         `layout=${snap.layoutMode ?? "?"} w=${snap.width ?? "?"}`,
+        `layoutHistory=${snap.layoutHistory.join(" > ") || "none"}`,
+        `strip=${snap.strip ?? "?"}`,
+        `chrome=${snap.chrome ?? "?"}`,
+        `insets=${snap.insets ?? "?"}`,
+        `group=${snap.group ?? "?"}`,
         `routes=${snap.routes.join(" > ") || "/"}`,
         `auth=${snap.authEvents.join(", ") || "none"}`,
         `mounts=${mountText || "none"}`,
+        `pulses=${pulseText || "none"}`,
         `api=${apiText || "none"}`,
       ].join("\n");
     },

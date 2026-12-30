@@ -1,3 +1,5 @@
+import { launchTrace } from "./launch-trace";
+
 const apiUrl = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000").replace(/\/$/, "");
 
 export function apiErrorMessage(
@@ -25,6 +27,7 @@ export async function apiRequest<T>(
     },
     signal: AbortSignal.timeout(12_000),
   });
+  launchTrace.recordApi(path, response.status);
   const body = (await response.json().catch(() => null)) as T & { error?: string; code?: string };
   if (!response.ok) {
     const error = new Error(apiErrorMessage(response.status, body)) as Error & {

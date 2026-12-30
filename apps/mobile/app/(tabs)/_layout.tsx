@@ -1,9 +1,15 @@
 import { NativeTabs } from "expo-router/native-tabs";
+import { useEffect } from "react";
 
+import { launchTrace } from "../../lib/launch-trace";
 import { MainTabsGate } from "../../ui/main-tabs-gate";
 import { colors } from "../../ui/theme";
 
 export default function MainTabsLayout() {
+  useEffect(() => {
+    launchTrace.recordMount("TabsLayout");
+  }, []);
+
   return (
     <MainTabsGate>
       <NativeTabs

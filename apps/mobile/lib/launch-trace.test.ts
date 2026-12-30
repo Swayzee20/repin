@@ -7,6 +7,7 @@ import {
   LAUNCH_LOOP_PULSE_LIMIT,
   LAUNCH_LOOP_ROUTE_LIMIT,
   sanitizeApiPath,
+  sanitizeRoute,
 } from "./launch-trace";
 
 /* eslint-disable @typescript-eslint/no-floating-promises */
@@ -17,6 +18,14 @@ test("sanitizeApiPath drops query strings and UUID path segments", () => {
     "/api/groups/:id/competitions",
   );
   assert.equal(sanitizeApiPath("/api/home?view=home&groupId=secret"), "/api/home");
+});
+
+test("sanitizeRoute redacts UUID segments and drops query strings", () => {
+  assert.equal(
+    sanitizeRoute("/community/competitions/11111111-1111-4111-8111-111111111111?groupId=secret"),
+    "/community/competitions/:id",
+  );
+  assert.equal(sanitizeRoute("/groups/detailed-workout"), "/groups/detailed-workout");
 });
 
 test("a normal launch with a few mounts and one failed Home request does not trip the hold", () => {
@@ -81,6 +90,25 @@ test("repeated Home loading toggles trip the hold, and Try again clears it", () 
   assert.equal(trace.snapshot().held, true);
   trace.resetHold();
   assert.equal(trace.snapshot().held, false);
+});
+
+test("format includes pulses and iOS launch signals without raw ids", () => {
+  const trace = createLaunchTrace(() => 1_000);
+  trace.recordRoute("/community/competitions/11111111-1111-4111-8111-111111111111");
+  trace.recordPulse("gate-wait");
+  trace.recordStrip("pending", null);
+  trace.recordChrome(false, "none");
+  trace.recordInsets({ bottom: 34, left: 0, regions: 1, right: 62, top: 59 });
+  trace.recordGroup(false);
+  trace.recordLayout("compact", 466);
+  const text = trace.format();
+  assert.match(text, /pulses=gate-wait=1/);
+  assert.match(text, /strip=pending:none/);
+  assert.match(text, /chrome=header=off control=none/);
+  assert.match(text, /group=cleared/);
+  assert.match(text, /layoutHistory=compact@466/);
+  assert.equal(text.includes("11111111-1111-4111-8111-111111111111"), false);
+  assert.equal(text.includes("secret"), false);
 });
 
 test("route changes spread beyond the window do not trip the hold", () => {

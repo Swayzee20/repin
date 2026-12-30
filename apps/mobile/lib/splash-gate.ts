@@ -1,6 +1,9 @@
 import * as SplashScreen from "expo-splash-screen";
 
+import { installLaunchTraceFetch } from "./launch-trace";
 import { FONT_GATE_MS } from "./splash-policy";
+
+installLaunchTraceFetch();
 
 let hidden = false;
 let safety: ReturnType<typeof setTimeout> | null = null;
