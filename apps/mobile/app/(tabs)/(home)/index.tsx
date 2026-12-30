@@ -24,6 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { launchTrace } from "../../../lib/launch-trace";
 import { supabase } from "../../../lib/supabase";
 import {
   readLastKnownLayout,
@@ -104,6 +105,14 @@ export default function HomeScreen() {
   const latestRequestKey = useRef<string | null>(null);
 
   useEffect(() => {
+    launchTrace.recordMount("Home");
+  }, []);
+
+  useEffect(() => {
+    launchTrace.recordPulse(homeLoading || authLoading ? "home-loading" : "home-idle");
+  }, [authLoading, homeLoading]);
+
+  useEffect(() => {
     if (!supabase) { setAuthLoading(false); return; }
     void supabase.auth.getSession().then(async ({ data }) => {
       setSession(data.session);
@@ -116,7 +125,8 @@ export default function HomeScreen() {
       setAuthLoading(false);
       if (data.session && inviteRedirect) router.replace(inviteRedirect);
     });
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      launchTrace.recordAuthEvent(`HOME_${event}`, Boolean(nextSession));
       setSession(nextSession); setAuthLoading(false); setHomeData(null); setSelectedGroupId(null);
       homeDataRef.current = null;
       lastSuccessfulLoad.current = null;

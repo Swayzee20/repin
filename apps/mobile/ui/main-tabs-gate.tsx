@@ -1,8 +1,9 @@
 import { Redirect, useGlobalSearchParams } from "expo-router";
-import { type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { normalizeInviteRedirect } from "../lib/invite-route";
+import { launchTrace } from "../lib/launch-trace";
 import { isLayoutPreview } from "../lib/layout-preview";
 import { useAuthSession } from "../lib/use-auth-session";
 import { colors } from "./theme";
@@ -12,8 +13,13 @@ export function MainTabsGate({ children }: { children: ReactNode }) {
   const { ready, session } = useAuthSession();
   const inviteRedirect = normalizeInviteRedirect(params.redirect);
 
+  useEffect(() => {
+    launchTrace.recordMount("MainTabsGate");
+  }, []);
+
   const layoutPreview = __DEV__ && isLayoutPreview();
   if (!ready && !layoutPreview) return <View style={styles.fill} />;
+  if (launchTrace.snapshot().held) return <View style={styles.fill} />;
   if (!session && !layoutPreview) {
     return (
       <Redirect

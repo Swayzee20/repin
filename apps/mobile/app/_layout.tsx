@@ -13,11 +13,13 @@ import { ReservedRegionsProvider } from "../ui/reserved-regions";
 import { RootErrorBoundary } from "../ui/root-error-boundary";
 
 import { normalizeInviteRedirect } from "../lib/invite-route";
+import { launchTrace } from "../lib/launch-trace";
 import { isLayoutPreview } from "../lib/layout-preview";
 import { initMobileSentry, wrapRoot } from "../lib/sentry";
 import { FONT_GATE_MS, shouldRevealApp } from "../lib/splash-policy";
 import { useAuthSession } from "../lib/use-auth-session";
 import { KeyboardDoneAccessory } from "../ui/keyboard-done";
+import { LaunchTraceHost } from "../ui/launch-trace-host";
 import { useLayoutMode } from "../ui/layout";
 import { formPresentation } from "../ui/layout-math";
 import { MainTabsProvider } from "../ui/main-tabs-context";
@@ -49,6 +51,10 @@ function FontGate({ children }: { children: ReactNode }) {
     if (showApp) hideSplash();
   }, [showApp]);
 
+  useEffect(() => {
+    launchTrace.recordMount("FontGate");
+  }, []);
+
   if (!showApp) return null;
   return children;
 }
@@ -59,13 +65,15 @@ function RootLayout() {
       <FontGate>
         <MainTabsProvider>
           <ReservedRegionsProvider style={styles.root}>
-            <PushNotificationsHost>
-              <RootStack />
-              <SignedOutRedirect />
-              <WorkoutChooserHost />
-              <KeyboardDoneAccessory />
-              <StatusBar style="dark" />
-            </PushNotificationsHost>
+            <LaunchTraceHost>
+              <PushNotificationsHost>
+                <RootStack />
+                <SignedOutRedirect />
+                <WorkoutChooserHost />
+                <KeyboardDoneAccessory />
+                <StatusBar style="dark" />
+              </PushNotificationsHost>
+            </LaunchTraceHost>
           </ReservedRegionsProvider>
         </MainTabsProvider>
       </FontGate>
@@ -127,7 +135,11 @@ function SignedOutRedirect() {
   const pathname = usePathname();
   const params = useGlobalSearchParams<{ redirect?: string | string[] }>();
   const { ready, session } = useAuthSession();
+  useEffect(() => {
+    launchTrace.recordMount("SignedOutRedirect");
+  }, []);
   if (__DEV__ && isLayoutPreview()) return null;
+  if (launchTrace.snapshot().held) return null;
   if (!ready || session || !signedOutTabPaths.has(pathname)) return null;
   const inviteRedirect = normalizeInviteRedirect(params.redirect);
   return (
