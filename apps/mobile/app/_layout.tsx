@@ -1,15 +1,13 @@
-import { BarlowCondensed_700Bold } from "@expo-google-fonts/barlow-condensed";
-import {
-  Barlow_400Regular,
-  Barlow_500Medium,
-  Barlow_600SemiBold,
-  Barlow_700Bold,
-  useFonts,
-} from "@expo-google-fonts/barlow";
+import { hideSplash } from "../lib/splash-gate";
+import { Barlow_400Regular } from "@expo-google-fonts/barlow/400Regular";
+import { Barlow_500Medium } from "@expo-google-fonts/barlow/500Medium";
+import { Barlow_600SemiBold } from "@expo-google-fonts/barlow/600SemiBold";
+import { Barlow_700Bold } from "@expo-google-fonts/barlow/700Bold";
+import { BarlowCondensed_700Bold } from "@expo-google-fonts/barlow-condensed/700Bold";
 import { Redirect, Stack, useGlobalSearchParams, usePathname } from "expo-router";
-import * as SplashScreen from "expo-splash-screen";
+import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Platform, StyleSheet } from "react-native";
 import { ReservedRegionsProvider } from "../ui/reserved-regions";
 import { RootErrorBoundary } from "../ui/root-error-boundary";
@@ -17,6 +15,7 @@ import { RootErrorBoundary } from "../ui/root-error-boundary";
 import { normalizeInviteRedirect } from "../lib/invite-route";
 import { isLayoutPreview } from "../lib/layout-preview";
 import { initMobileSentry, wrapRoot } from "../lib/sentry";
+import { FONT_GATE_MS, shouldRevealApp } from "../lib/splash-policy";
 import { useAuthSession } from "../lib/use-auth-session";
 import { KeyboardDoneAccessory } from "../ui/keyboard-done";
 import { useLayoutMode } from "../ui/layout";
@@ -26,47 +25,50 @@ import { PushNotificationsHost } from "../ui/push-notifications-host";
 import { colors } from "../ui/theme";
 import { WorkoutChooserHost } from "../ui/workout-chooser-host";
 
-SplashScreen.preventAutoHideAsync().catch(() => {});
-
 initMobileSentry();
 
-const fontGateMs = 2_500;
+const brandFonts = {
+  BarlowCondensed_700Bold,
+  Barlow_400Regular,
+  Barlow_500Medium,
+  Barlow_600SemiBold,
+  Barlow_700Bold,
+};
 
-function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({
-    BarlowCondensed_700Bold,
-    Barlow_400Regular,
-    Barlow_500Medium,
-    Barlow_600SemiBold,
-    Barlow_700Bold,
-  });
-  const [fontGateOpen, setFontGateOpen] = useState(false);
-  const showApp = fontsLoaded || Boolean(fontError) || fontGateOpen;
+function FontGate({ children }: { children: ReactNode }) {
+  const [fontsLoaded, fontError] = useFonts(brandFonts);
+  const [timedOut, setTimedOut] = useState(false);
+  const showApp = shouldRevealApp({ fontError, fontsLoaded, timedOut });
 
   useEffect(() => {
-    const timer = setTimeout(() => setFontGateOpen(true), fontGateMs);
+    const timer = setTimeout(() => setTimedOut(true), FONT_GATE_MS);
     return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
-    if (showApp) SplashScreen.hideAsync().catch(() => {});
+    if (showApp) hideSplash();
   }, [showApp]);
 
   if (!showApp) return null;
+  return children;
+}
 
+function RootLayout() {
   return (
     <RootErrorBoundary>
-      <MainTabsProvider>
-        <ReservedRegionsProvider style={styles.root}>
-          <PushNotificationsHost>
-            <RootStack />
-            <SignedOutRedirect />
-            <WorkoutChooserHost />
-            <KeyboardDoneAccessory />
-            <StatusBar style="dark" />
-          </PushNotificationsHost>
-        </ReservedRegionsProvider>
-      </MainTabsProvider>
+      <FontGate>
+        <MainTabsProvider>
+          <ReservedRegionsProvider style={styles.root}>
+            <PushNotificationsHost>
+              <RootStack />
+              <SignedOutRedirect />
+              <WorkoutChooserHost />
+              <KeyboardDoneAccessory />
+              <StatusBar style="dark" />
+            </PushNotificationsHost>
+          </ReservedRegionsProvider>
+        </MainTabsProvider>
+      </FontGate>
     </RootErrorBoundary>
   );
 }

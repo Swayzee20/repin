@@ -96,6 +96,16 @@ export function homeComingUpCompetitionRows(
   return rows;
 }
 
+function isUsableCheckInProgress(
+  progress: HomeCompetitionRow["progress"],
+): progress is NonNullable<HomeCompetitionRow["progress"]> {
+  return Boolean(
+    progress
+    && Number.isFinite(progress.dayNumber)
+    && Number.isFinite(progress.length)
+  );
+}
+
 function comingUpCompetitionRow(
   item: HomeCompetitionRow,
   now: Date,
@@ -103,7 +113,7 @@ function comingUpCompetitionRow(
 ): HomeComingUpCompetitionRow | null {
   const title = item.title.trim();
   if (!title) return null;
-  if (item.kind === "checkin" && item.progress && (item.state === "active" || item.state === "settling")) {
+  if (item.kind === "checkin" && isUsableCheckInProgress(item.progress) && (item.state === "active" || item.state === "settling")) {
     const open = !item.progress.checkedInToday;
     const subtitle = interpolateCompetitionCopy(
       open ? challengesCopy["CI-78"].open : challengesCopy["CI-78"].done,

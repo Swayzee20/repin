@@ -321,9 +321,11 @@ export function comingUpCheckInSubtitle(progress: HomeCompetitionCheckInProgress
   const template = progress.checkedInToday
     ? challengesCopy["CI-78"].done
     : challengesCopy["CI-78"].open;
+  const day = Number.isFinite(progress.dayNumber) ? progress.dayNumber : 1;
+  const length = Number.isFinite(progress.length) ? progress.length : 1;
   return interpolateCompetitionCopy(template, {
-    d: Math.max(1, progress.dayNumber),
-    L: progress.length,
+    d: Math.max(1, day),
+    L: length,
   });
 }
 

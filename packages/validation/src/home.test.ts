@@ -363,6 +363,33 @@ test("Coming up check-in rows use CI-78 and emphasize an open today", () => {
   assert.equal(done[0]?.emphasis, false);
 });
 
+test("Coming up check-in rows tolerate a missing or partial progress payload", () => {
+  const now = wednesday();
+  const withoutProgress = homeComingUpCompetitionRows([
+    competitionRow({
+      id: "checkin-old-api",
+      kind: "checkin",
+      rank: 1,
+      state: "active",
+      title: "30-day run",
+    }),
+  ], now, chicago);
+  assert.equal(withoutProgress[0]?.id, "checkin-old-api");
+  assert.match(withoutProgress[0]?.subtitle ?? "", /Ends in \d+ days · you’re 1st/);
+  const partial = homeComingUpCompetitionRows([
+    competitionRow({
+      id: "checkin-partial",
+      kind: "checkin",
+      progress: { done: 0, goal: 0, dayNumber: Number.NaN, length: Number.NaN, checkedInToday: false },
+      rank: null,
+      state: "active",
+      title: "30-day run",
+    }),
+  ], now, chicago);
+  assert.equal(partial[0]?.id, "checkin-partial");
+  assert.equal(partial[0]?.subtitle.includes("NaN"), false);
+});
+
 test("Coming up omits pending, cancelled, ended, and removed-from rows", () => {
   const now = wednesday();
   const rows = homeComingUpCompetitionRows([

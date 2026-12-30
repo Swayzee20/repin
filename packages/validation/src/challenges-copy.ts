@@ -371,9 +371,10 @@ export function checkInHeaderRule(input: {
 }
 
 export function checkInHighlightLine(title: string, day: number) {
-  const trimmed = title.trim();
+  const trimmed = String(title ?? "").trim();
   const shown = trimmed.length > 26 ? `${trimmed.slice(0, 25).trimEnd()}…` : trimmed;
-  return interpolateCompetitionCopy(challengesCopy["CI-64"], { title: shown, d: day });
+  const d = Number.isFinite(day) ? day : 1;
+  return interpolateCompetitionCopy(challengesCopy["CI-64"], { title: shown, d });
 }
 
 export function serialCommaNames(names: string[]) {
